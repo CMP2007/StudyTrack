@@ -8,6 +8,10 @@
   margin-bottom: 0;
 }
 
+.rest-days__value {
+  font-weight: 700;
+}
+
 /* Indicación de día libre en la tarjeta «Meta de hoy». */
 .goal-rest {
   margin: 8px 0 0;

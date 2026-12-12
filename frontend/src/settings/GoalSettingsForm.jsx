@@ -7,6 +7,7 @@ import {
   REST_QUOTA_MAX,
 } from 'domain-constants';
 import { validateSettingsInput } from 'domain-settings';
+import Modal from '../components/Modal.jsx';
 import { WEEKDAY_NAMES } from './restDayLabels.js';
 import { useSettings } from './useSettings.js';
 import { splitDuration } from '../utils/time.js';
@@ -68,17 +69,16 @@ function validateForm(form) {
 }
 
 /**
- * Formulario en línea de la meta diaria, el cupo semanal y los días fijos.
+ * Formulario emergente de la meta diaria, el cupo semanal y los días fijos.
  *
  * Carga la configuración al abrir (salvo en modo recuperación, donde arranca con
  * valores válidos), valida en vivo con las reglas compartidas y mantiene los
- * valores si el guardado falla. Escape y clic fuera descartan y devuelven el foco.
+ * valores si el guardado falla. El modal gestiona Escape, el foco y el cierre.
  */
 function GoalSettingsForm({
   open,
   onClose,
   onSaved,
-  returnFocusRef = null,
   recovery = false,
   initialValues = null,
 }) {
@@ -88,7 +88,6 @@ function GoalSettingsForm({
   const [form, setForm] = useState(emptyForm);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
-  const formRef = useRef(null);
   const hoursRef = useRef(null);
   const hoursErrorId = useId();
   const minutesErrorId = useId();
@@ -99,18 +98,10 @@ function GoalSettingsForm({
   const hasErrors = Object.keys(errors).length > 0;
   const showWarning = goalMinutes >= HEALTH_WARNING_MINUTES;
 
-  const closeAndFocus = useCallback(() => {
-    onClose?.();
-    returnFocusRef?.current?.focus();
-    // Un clic fuera puede mover el foco después del `mousedown`; se devuelve al
-    // control de ajustes en cuanto termina el evento.
-    queueMicrotask(() => returnFocusRef?.current?.focus());
-  }, [onClose, returnFocusRef]);
-
   const requestClose = useCallback(() => {
     if (saving) return;
-    closeAndFocus();
-  }, [saving, closeAndFocus]);
+    onClose?.();
+  }, [saving, onClose]);
 
   // Al abrir se reinicia el formulario con la configuración vigente. En modo
   // recuperación se usan los valores válidos que entrega el contenedor.
@@ -137,32 +128,6 @@ function GoalSettingsForm({
     if (!open) return;
     if (recovery || loaded) hoursRef.current?.focus();
   }, [open, recovery, loaded]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        requestClose();
-      }
-    }
-
-    function handlePointerDown(event) {
-      const target = event.target;
-      if (formRef.current?.contains(target)) return;
-      if (target?.closest?.('[data-goal-settings-toggle]')) return;
-      requestClose();
-    }
-
-    document.addEventListener('keydown', handleKeyDown);
-    document.addEventListener('mousedown', handlePointerDown);
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.removeEventListener('mousedown', handlePointerDown);
-    };
-  }, [open, requestClose]);
 
   function update(field, value) {
     setForm((current) => {
@@ -195,7 +160,7 @@ function GoalSettingsForm({
         fixedDays: [...form.fixedDays].sort((a, b) => a - b),
       });
       onSaved?.(saved);
-      closeAndFocus();
+      onClose?.();
     } catch (error) {
       setSaveError(error.message);
     } finally {
@@ -205,12 +170,12 @@ function GoalSettingsForm({
 
   if (!open) return null;
 
-  if (!recovery && !loaded && !loadError) {
-    return <p className="muted">Cargando configuración…</p>;
-  }
+  let content;
 
-  if (!recovery && loadError && !loaded) {
-    return (
+  if (!recovery && !loaded && !loadError) {
+    content = <p className="muted">Cargando configuración…</p>;
+  } else if (!recovery && loadError && !loaded) {
+    content = (
       <div className="goal-settings__load-error">
         <p className="error" role="alert">{loadError}</p>
         <button type="button" className="button button--ghost" onClick={reload} disabled={loading}>
@@ -218,113 +183,129 @@ function GoalSettingsForm({
         </button>
       </div>
     );
+  } else {
+    content = (
+      <form className="form-grid" onSubmit={handleSubmit} noValidate>
+        {recovery && (
+          <p className="goal-settings__warning" role="status">
+            Al guardar, se sustituirá la configuración no válida por la que indiques.
+          </p>
+        )}
+
+        <fieldset className="field duration">
+          <legend className="field__label">Meta diaria</legend>
+          <div className="duration__inputs">
+            <label className="duration__item">
+              <input
+                className="control"
+                ref={hoursRef}
+                type="number"
+                min="0"
+                max={HOURS_MAX}
+                placeholder="0"
+                value={form.hours}
+                onChange={(event) => update('hours', event.target.value)}
+                aria-invalid={errors.hours ? 'true' : undefined}
+                aria-describedby={errors.hours ? hoursErrorId : undefined}
+              />
+              <span>horas</span>
+            </label>
+            <label className="duration__item">
+              <input
+                className="control"
+                type="number"
+                min="0"
+                max={MINUTES_MAX}
+                placeholder="0"
+                value={form.minutes}
+                onChange={(event) => update('minutes', event.target.value)}
+                aria-invalid={errors.minutes ? 'true' : undefined}
+                aria-describedby={errors.minutes ? minutesErrorId : undefined}
+              />
+              <span>minutos</span>
+            </label>
+          </div>
+          {errors.hours && (
+            <p className="error" role="alert" id={hoursErrorId}>{errors.hours}</p>
+          )}
+          {errors.minutes && (
+            <p className="error" role="alert" id={minutesErrorId}>{errors.minutes}</p>
+          )}
+        </fieldset>
+
+        <label className="field">
+          <span className="field__label">Número de días libres a la semana</span>
+          <input
+            className="control"
+            type="number"
+            min="0"
+            max={REST_QUOTA_MAX}
+            value={form.quota}
+            onChange={(event) => update('quota', event.target.value)}
+            aria-invalid={errors.quota ? 'true' : undefined}
+            aria-describedby={errors.quota ? quotaErrorId : undefined}
+          />
+          {errors.quota && (
+            <p className="error" role="alert" id={quotaErrorId}>{errors.quota}</p>
+          )}
+        </label>
+
+        <fieldset
+          className="field"
+          aria-describedby={errors.fixedDays ? fixedErrorId : undefined}
+        >
+          <legend className="field__label">Días libres fijos</legend>
+          <div className="segmented" role="group" aria-label="Días libres fijos">
+            {WEEKDAY_NAMES.map((name, day) => {
+              const active = form.fixedDays.includes(day);
+
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  className={`segmented__button${active ? ' segmented__button--active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => toggleFixedDay(day)}
+                  disabled={quota === 0}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+          {quota === 0 && (
+            <p className="muted">Con cupo 0 no hay días libres fijos.</p>
+          )}
+          {errors.fixedDays && (
+            <p className="error" role="alert" id={fixedErrorId}>{errors.fixedDays}</p>
+          )}
+        </fieldset>
+
+        {showWarning && (
+          <p className="goal-settings__warning" role="status">
+            Una meta de {HEALTH_WARNING_MINUTES / 60} h o más es muy exigente.
+            Mantener horarios así durante periodos largos sin el descanso adecuado puede ser perjudicial para la salud.
+          </p>
+        )}
+
+        {saveError && <p className="error" role="alert">{saveError}</p>}
+
+        <div className="modal__actions">
+          <button type="button" className="button button--ghost" onClick={requestClose} disabled={saving}>
+            Cancelar
+          </button>
+          <button type="submit" className="button button--primary" disabled={saving || hasErrors}>
+            {saving ? 'Guardando…' : 'Guardar'}
+          </button>
+        </div>
+      </form>
+    );
   }
 
   return (
-    <form className="form-grid" ref={formRef} onSubmit={handleSubmit} noValidate>
-      <fieldset className="field duration">
-        <legend className="field__label">Meta diaria</legend>
-        <div className="duration__inputs">
-          <label className="duration__item">
-            <input
-              className="control"
-              ref={hoursRef}
-              type="number"
-              min="0"
-              max={HOURS_MAX}
-              placeholder="0"
-              value={form.hours}
-              onChange={(event) => update('hours', event.target.value)}
-              aria-invalid={errors.hours ? 'true' : undefined}
-              aria-describedby={errors.hours ? hoursErrorId : undefined}
-            />
-            <span>horas</span>
-          </label>
-          <label className="duration__item">
-            <input
-              className="control"
-              type="number"
-              min="0"
-              max={MINUTES_MAX}
-              placeholder="0"
-              value={form.minutes}
-              onChange={(event) => update('minutes', event.target.value)}
-              aria-invalid={errors.minutes ? 'true' : undefined}
-              aria-describedby={errors.minutes ? minutesErrorId : undefined}
-            />
-            <span>minutos</span>
-          </label>
-        </div>
-        {errors.hours && (
-          <p className="error" role="alert" id={hoursErrorId}>{errors.hours}</p>
-        )}
-        {errors.minutes && (
-          <p className="error" role="alert" id={minutesErrorId}>{errors.minutes}</p>
-        )}
-      </fieldset>
-
-      <label className="field">
-        <span className="field__label">Cupo semanal de días libres</span>
-        <input
-          className="control"
-          type="number"
-          min="0"
-          max={REST_QUOTA_MAX}
-          value={form.quota}
-          onChange={(event) => update('quota', event.target.value)}
-          aria-invalid={errors.quota ? 'true' : undefined}
-          aria-describedby={errors.quota ? quotaErrorId : undefined}
-        />
-        {errors.quota && (
-          <p className="error" role="alert" id={quotaErrorId}>{errors.quota}</p>
-        )}
-      </label>
-
-      <fieldset
-        className="field goal-settings__days"
-        aria-describedby={errors.fixedDays ? fixedErrorId : undefined}
-      >
-        <legend className="field__label">Días libres fijos</legend>
-        <div className="goal-settings__day-options">
-          {WEEKDAY_NAMES.map((name, day) => (
-            <label className="goal-settings__day" key={name}>
-              <input
-                className="control control--checkbox"
-                type="checkbox"
-                checked={form.fixedDays.includes(day)}
-                onChange={() => toggleFixedDay(day)}
-                disabled={quota === 0}
-              />
-              <span>{name}</span>
-            </label>
-          ))}
-        </div>
-        {quota === 0 && (
-          <p className="muted">Con cupo 0 no hay días libres fijos.</p>
-        )}
-        {errors.fixedDays && (
-          <p className="error" role="alert" id={fixedErrorId}>{errors.fixedDays}</p>
-        )}
-      </fieldset>
-
-      {showWarning && (
-        <p className="goal-settings__warning" role="status">
-          Una meta de {HEALTH_WARNING_MINUTES / 60} h o más es muy exigente.
-          Mantener horarios así durante periodos largos puede ser perjudicial para la salud.
-        </p>
-      )}
-
-      {saveError && <p className="error" role="alert">{saveError}</p>}
-
-      <div className="modal__actions">
-        <button type="button" className="button button--ghost" onClick={requestClose} disabled={saving}>
-          Cancelar
-        </button>
-        <button type="submit" className="button button--primary" disabled={saving || hasErrors}>
-          {saving ? 'Guardando…' : 'Guardar'}
-        </button>
-      </div>
-    </form>
+    <Modal title="Meta y días libres" onClose={requestClose}>
+      {content}
+    </Modal>
   );
 }
 

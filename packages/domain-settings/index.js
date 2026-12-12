@@ -68,7 +68,7 @@ export function validateSettingsInput(input) {
   if (!Number.isInteger(goalMinutes) || goalMinutes < DURATION_MIN || goalMinutes > DURATION_MAX) {
     errors.push({
       field: 'goalMinutes',
-      message: `La meta debe ser un número entero entre ${DURATION_MIN} y ${DURATION_MAX} minutos.`,
+      message: `La meta debe ser un número entero entre ${DURATION_MIN} minutos y 23:59 h.`,
     });
   }
 
@@ -93,7 +93,7 @@ export function validateSettingsInput(input) {
   } else if (quotaIsValid && fixedDays.length > quota) {
     errors.push({
       field: 'fixedDays',
-      message: 'No puedes fijar más días libres que el cupo semanal.',
+      message: 'No puedes fijar más días libres que los definidos por semana.',
     });
   }
 

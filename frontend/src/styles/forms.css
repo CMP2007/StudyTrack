@@ -54,13 +54,6 @@
   overflow: hidden;
 }
 
-/* Casilla de verificación: conserva el tamaño natural dentro de una fila. */
-.control--checkbox {
-  width: auto;
-  padding: 0;
-  accent-color: var(--primary);
-}
-
 /* Rejilla y duración compartidas por los formularios de clase y de meta. */
 .form-grid {
   display: flex;
@@ -108,21 +101,7 @@
   font-weight: 600;
 }
 
-/* Formulario de meta: días de la semana y aviso de salud. */
-.goal-settings__day-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-top: 4px;
-}
-
-.goal-settings__day {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.85rem;
-}
-
+/* Formulario de meta: aviso de salud. */
 .goal-settings__warning {
   margin: 0;
   padding: 10px 12px;

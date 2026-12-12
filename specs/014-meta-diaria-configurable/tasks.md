@@ -113,7 +113,7 @@ terminada. La mutación por reversión se comprueba en la verificación detallad
       «Reintentar» como `SessionForm` y valores iniciales para el modo recuperación.
 - [x] Mover `.form-grid`, `.duration__inputs` y `.duration__item` a `forms.css`; añadir el aviso a
       `forms.css`.
-- [x] Gestionar Escape, clic fuera, cancelar, foco inicial, foco de vuelta y fallo de guardado.
+- [x] Gestionar Escape, cancelar, foco inicial, foco de vuelta y fallo de guardado con el modal compartido.
 - Test: RF-1 a RF-8 (incluido RF-5), RF-10, RF-11, RF-31 y RF-32; horas 0–23, minutos 0–59,
   vacío = 0, 599/600 min, carga fallida, reintento, teclado y foco. El ancho de 375 px se
   comprueba en T11.
@@ -122,7 +122,7 @@ terminada. La mutación por reversión se comprueba en la verificación detallad
 
 ## T10 — Frontend: tarjeta «Meta de hoy» y recuperación
 
-- [x] Añadir la rueda accesible y el formulario en línea a `GoalTodayCard`.
+- [x] Añadir la rueda accesible y el formulario emergente a `GoalTodayCard`.
 - [x] Mostrar meta vigente, «Día libre» y «Día libre con meta cumplida» sin tapar meta, selección
       ni día actual.
 - [x] Exponer `errorStatus` en `useStats` y ajustar `StatsDashboard` y `StatsPanel`: con 422,

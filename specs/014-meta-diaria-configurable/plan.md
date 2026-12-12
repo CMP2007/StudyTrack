@@ -178,12 +178,13 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
   a cada campo; aviso de salud si el total ≥ 600 min (RF-5). Mientras carga muestra «Cargando configuración…»; si la carga falla, muestra el error
   con `role="alert"` y un botón «Reintentar», sin montar los campos hasta tener datos (misma
   pauta que `SessionForm` con las temáticas). Al guardar llama a `useSettings.save`, invalida
-  estadísticas con `refreshStats`, cierra y devuelve el foco. Cancelar, Escape o clic fuera
-  descartan (RF-10); un fallo de guardado mantiene el formulario y los valores (RF-11).
+  estadísticas con `refreshStats`, cierra y devuelve el foco. Cancelar o Escape descartan
+  (RF-10); un fallo de guardado mantiene el formulario y los valores (RF-11).
 - `frontend/src/settings/restDayLabels.js`: nombres de días y textos de la tarjeta, en un solo
   sitio.
-- `frontend/src/stats/GoalTodayCard.jsx`: botón de rueda con nombre accesible, formulario en línea,
-  indicación «Día libre» y estado combinado «Día libre con meta cumplida» (RF-1, RF-2, RF-19).
+- `frontend/src/stats/GoalTodayCard.jsx`: botón de rueda en la cabecera, a la derecha y a la altura
+  del título, con nombre accesible, formulario emergente, indicación «Día libre» y estado combinado
+  «Día libre con meta cumplida» (RF-1, RF-2, RF-19).
   La meta mostrada sale de `today.goalMinutes`, nunca de la constante (RF-15).
 - Recuperación de configuración inválida: `useStats` expone también `errorStatus`. Si es 422,
   `StatsDashboard` muestra el error y una `GoalTodayCard` en modo recuperación: la tarjeta no
@@ -198,14 +199,14 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
 - `frontend/src/stats/RestDaysCard.jsx`: tarjeta «Días libres» con el resumen `stats.rest`.
   Visible solo si `quota > 0`; visible también con 0 disponibles. Para RF-29 no fija altura
   propia: usa la misma rejilla `.cards` que las demás, cuya fila iguala la altura de las tarjetas
-  y no cambia al variar el contenido. Copy definitivo:
-  - un fijo: `Día libre: sábado`;
-  - varios fijos: `Días libres: sábado y domingo` (coma entre todos y «y» antes del último);
+  y no cambia al variar el contenido. Copy definitivo, con el valor en negrita:
+  - un fijo: `Días libres fijos: sábado`;
+  - varios fijos: `Días libres fijos: sábado y domingo` (coma entre todos y «y» antes del último);
   - solo sueltos: `Días de descanso disponibles: N`;
   - híbrido: la línea de fijos y, debajo, `Días de descanso disponibles: N`.
 
-  Los nombres de los días viven en `restDayLabels.js` y la tarjeta usa siempre el resumen de la
-  semana en curso que envía el backend.
+  Las etiquetas y los nombres de los días viven en `restDayLabels.js` y la tarjeta usa siempre el
+  resumen de la semana en curso que envía el backend.
 - `frontend/src/stats/StatsDashboard.jsx`: pinta `RestDaysCard` junto a las demás; el orden y el
   tamaño no dependen de la fecha seleccionada.
 - `frontend/src/stats/ActivityDaysCard.jsx`: tercer campo «Días libres estudiados», cálculo
@@ -326,8 +327,9 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
   cambio a fijos.
 - **Formulario dentro de una tarjeta.** Puede desbordar a 375 px. Mitigación: campos en columna,
   `min-width: 0`, sin scroll horizontal y prueba manual a 375 px.
-- **Foco y cierre por clic fuera.** Riesgo de cerrar al pulsar dentro o de perder el foco. Mitigación:
-  comprobar el contenedor del formulario antes de cerrar y devolver el foco solo al cerrar.
+- **Foco y cierre del formulario.** Riesgo de cerrar al pulsar dentro o de perder el foco. Mitigación:
+  ahora el formulario es un modal compartido: solo cierra con Escape, la «×» o Cancelar, y el modal
+  devuelve el foco al control de ajustes.
 - **Configuración inválida persistida.** La estructura se valida al arrancar; los rangos, al leer.
   Mitigación: mensaje explícito, 422, ningún cálculo con datos inválidos y guardado que sustituye
   la configuración inválida por una versión válida de hoy.
@@ -353,7 +355,7 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
 
 | RF | Caso |
 |---|---|
-| RF-1 | La tarjeta tiene un botón de rueda con nombre accesible y abre el formulario. |
+| RF-1 | La tarjeta tiene un botón de rueda en la cabecera, a la derecha y a la altura del título, con nombre accesible y abre el formulario. |
 | RF-2 | Al abrir, el formulario muestra la configuración vigente y el foco cae en el primer campo. |
 | RF-3 | Horas 0–23 y minutos 0–59; campo vacío vale 0; total 15–1439. |
 | RF-4 | Meta vacía, decimal, negativa, no numérica o fuera de rango: error asociado y sin guardar. |
@@ -362,7 +364,7 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
 | RF-7 | Más fijos que el cupo o día repetido: error asociado y sin guardar. |
 | RF-8 | Cupo 0 deshabilita los días fijos y no muestra tarjeta. |
 | RF-9 | Guardar persiste la versión de hoy, actualiza Inicio/Estadísticas, cierra y devuelve el foco. |
-| RF-10 | Cancelar, Escape y clic fuera descartan y devuelven el foco. |
+| RF-10 | Cancelar o Escape descartan; el modal devuelve el foco. |
 | RF-11 | Fallo del servidor: error en español, formulario abierto con valores y reintento. |
 | RF-12 | Sin versiones: 180 min, cupo 0 y sin tarjeta. |
 | RF-13 | Versión inválida: 422 explícito en Inicio y Estadísticas, sin métricas ni valores por defecto; guardar en modo recuperación la sustituye. |
@@ -378,7 +380,7 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
 | RF-23 | Cambio a mitad de semana: lo consumido se descuenta; lo perdonado no se revoca. |
 | RF-24 | El cupo suelto se reinicia el lunes y no se acumula entre semanas. |
 | RF-25 | La tarjeta de días libres aparece solo con cupo > 0. |
-| RF-26 | Solo fijos: «Día libre: sábado» (o lista de días). |
+| RF-26 | Solo fijos: «Días libres fijos: sábado» (o lista de días). |
 | RF-27 | Con sueltos: «Días de descanso disponibles: N»; híbrido muestra ambas líneas; siempre hoy. |
 | RF-28 | Con 0 sueltos disponibles la tarjeta sigue visible. |
 | RF-29 | La tarjeta usa la rejilla `.cards` y no fija altura propia; la de meta queda excluida. |
@@ -411,7 +413,7 @@ configuraciones inválidas y forzarlas en E2E exigiría tocar el archivo con el 
    `StatsPanel` y tests.
 6. Tarjeta «Días libres», `StatsDashboard` y tests de visibilidad, copy y tamaño.
 7. Formulario de la tarjeta «Meta de hoy»: api, hook, carga con reintento, formulario, modo
-   recuperación, estilos, foco, Escape, clic fuera, aviso y errores; tests de componente.
+   recuperación, estilos, foco, Escape, aviso y errores; tests de componente.
 8. E2E completo en `e2e/tests/goal-settings.spec.js` (incluido `resetStore` de configuración) y
    comprobación manual a 900 px y 375 px.
 9. Documentación (`README.md`, `AGENTS.md`, `MEMORY.md` y `DEUDA_TECNICA.md` si surge deuda) y

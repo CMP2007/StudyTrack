@@ -70,6 +70,20 @@ describe('GoalTodayCard · día libre (RF-19)', () => {
 });
 
 describe('GoalTodayCard · rueda y formulario (RF-1, RF-2)', () => {
+  it('coloca la rueda en la cabecera, a la derecha del título', () => {
+    renderCard({
+      today: { date: '2026-10-15', minutes: 30, goalMinutes: 180, goalMet: false, restDay: false },
+    });
+
+    const gear = screen.getByRole('button', { name: 'Cambiar meta y días libres' });
+    const header = gear.closest('.card__header');
+
+    expect(header).toBeTruthy();
+    expect(gear.closest('.card__body')).toBeNull();
+    expect(header.lastElementChild).toBe(gear.closest('.card__action'));
+    expect(header.firstElementChild).toBe(screen.getByText('Meta de hoy').closest('.card__heading'));
+  });
+
   it('abre el formulario con la configuración vigente y el foco en el primer campo', async () => {
     renderCard({
       today: { date: '2026-10-15', minutes: 30, goalMinutes: 180, goalMet: false, restDay: false },
@@ -83,20 +97,21 @@ describe('GoalTodayCard · rueda y formulario (RF-1, RF-2)', () => {
     const hours = await screen.findByRole('spinbutton', { name: /horas/i });
     expect(gear.getAttribute('aria-expanded')).toBe('true');
     await waitFor(() => expect(hours.value).toBe('4'));
-    expect(screen.getByRole('spinbutton', { name: /cupo semanal/i }).value).toBe('1');
+    expect(screen.getByRole('spinbutton', { name: /días libres a la semana/i }).value).toBe('1');
     await waitFor(() => expect(document.activeElement).toBe(hours));
   });
 
-  it('cierra el formulario con la misma rueda y devuelve el foco', async () => {
+  it('cierra el formulario con el diálogo y devuelve el foco a la rueda', async () => {
     renderCard({
       today: { date: '2026-10-15', minutes: 30, goalMinutes: 180, goalMet: false, restDay: false },
     });
 
     const gear = screen.getByRole('button', { name: 'Cambiar meta y días libres' });
+    gear.focus();
     fireEvent.click(gear);
     await screen.findByRole('spinbutton', { name: /horas/i });
 
-    fireEvent.click(gear);
+    fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
 
     expect(screen.queryByRole('spinbutton', { name: /horas/i })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(gear));
@@ -125,7 +140,7 @@ describe('GoalTodayCard · recuperación (RF-13)', () => {
 
     expect(screen.getByRole('spinbutton', { name: /horas/i }).value).toBe('3');
     expect(screen.getByRole('spinbutton', { name: /minutos/i }).value).toBe('0');
-    expect(screen.getByRole('spinbutton', { name: /cupo semanal/i }).value).toBe('0');
+    expect(screen.getByRole('spinbutton', { name: /días libres a la semana/i }).value).toBe('0');
     expect(screen.getByText(/se sustituirá la configuración no válida/)).toBeTruthy();
     expect(settingsApiMock.get).not.toHaveBeenCalled();
   });

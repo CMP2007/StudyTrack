@@ -137,8 +137,12 @@ describe('StatsDashboard · días libres (RF-25 a RF-29)', () => {
     renderDashboard();
 
     expect(await screen.findByText('Días libres')).toBeTruthy();
-    expect(screen.getByText('Día libre: sábado')).toBeTruthy();
-    expect(screen.getByText('Días de descanso disponibles: 1')).toBeTruthy();
+    expect(screen.getByText('Días libres fijos:').closest('p').textContent).toBe(
+      'Días libres fijos: sábado',
+    );
+    expect(screen.getByText('Días de descanso disponibles:').closest('p').textContent).toBe(
+      'Días de descanso disponibles: 1',
+    );
     expect(screen.getByText('Días libres').closest('.card').closest('.cards')).toBeTruthy();
   });
 
@@ -160,7 +164,10 @@ describe('StatsDashboard · días libres (RF-25 a RF-29)', () => {
 
     renderDashboard();
 
-    expect(await screen.findByText('Días de descanso disponibles: 0')).toBeTruthy();
+    expect(await screen.findByText('Días de descanso disponibles:')).toBeTruthy();
+    expect(screen.getByText('Días de descanso disponibles:').textContent).toBe(
+      'Días de descanso disponibles: 0',
+    );
   });
 });
 
@@ -185,7 +192,7 @@ describe('StatsDashboard · configuración guardada inválida (RF-13)', () => {
 
     const hours = await screen.findByRole('spinbutton', { name: /horas/i });
     expect(hours.value).toBe('3');
-    expect(screen.getByRole('spinbutton', { name: /cupo semanal/i }).value).toBe('0');
+    expect(screen.getByRole('spinbutton', { name: /días libres a la semana/i }).value).toBe('0');
     expect(screen.getByText(/se sustituirá la configuración no válida/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));

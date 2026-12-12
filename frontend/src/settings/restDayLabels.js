@@ -9,20 +9,22 @@ export const WEEKDAY_NAMES = [
   'domingo',
 ];
 
-/** Línea de días fijos: «Día libre: sábado» o «Días libres: sábado y domingo». */
-export function formatFixedDays(fixedDays = []) {
+/** Etiquetas de la tarjeta «Días libres». */
+export const FIXED_DAYS_LABEL = 'Días libres fijos';
+export const LOOSE_DAYS_LABEL = 'Días de descanso disponibles';
+
+/**
+ * Nombres de los días fijos ordenados: «sábado» o «sábado y domingo».
+ * Devuelve una cadena vacía si no hay días válidos.
+ */
+export function formatFixedDayNames(fixedDays = []) {
   const names = [...fixedDays]
     .sort((a, b) => a - b)
     .map((day) => WEEKDAY_NAMES[day])
     .filter(Boolean);
 
   if (names.length === 0) return '';
-  if (names.length === 1) return `Día libre: ${names[0]}`;
+  if (names.length === 1) return names[0];
 
-  return `Días libres: ${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
-}
-
-/** Línea de sueltos: «Días de descanso disponibles: N». */
-export function formatLooseAvailable(looseAvailable = 0) {
-  return `Días de descanso disponibles: ${looseAvailable}`;
+  return `${names.slice(0, -1).join(', ')} y ${names[names.length - 1]}`;
 }

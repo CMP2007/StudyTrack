@@ -54,8 +54,8 @@ días libres configurados.
 
 ## Requisitos funcionales (EARS)
 
-- RF-1: EL SISTEMA muestra en la tarjeta «Meta de hoy» de Inicio un control de ajustes con un icono de rueda y un nombre accesible que indica que cambia la meta.
-- RF-2: CUANDO el estudiante activa el control de ajustes, EL SISTEMA despliega dentro de la tarjeta un formulario con la configuración vigente hoy (meta, cupo semanal y días fijos ya guardados) y coloca el foco en el primer campo.
+- RF-1: EL SISTEMA muestra en la tarjeta «Meta de hoy» de Inicio un control de ajustes con un icono de rueda, situado en la cabecera a la derecha y a la altura del título, y un nombre accesible que indica que cambia la meta.
+- RF-2: CUANDO el estudiante activa el control de ajustes, EL SISTEMA abre un formulario emergente con la configuración vigente hoy (meta, cupo semanal y días fijos ya guardados) y coloca el foco en el primer campo.
 - RF-3: EL SISTEMA permite introducir la meta como horas (0 a 23) y minutos (0 a 59), con un total de 15 a 1439 minutos; un campo vacío cuenta como 0.
 - RF-4: SI la meta introducida no es un número entero de minutos o queda fuera de 15–1439, ENTONCES EL SISTEMA muestra un error asociado al campo de la meta y no guarda.
 - RF-5: MIENTRAS la meta introducida es de 600 minutos (10 horas) o más, EL SISTEMA muestra un aviso no bloqueante sobre el riesgo de mantener horarios muy exigentes durante periodos largos. El aviso aparece y desaparece al editar el valor, no impide escribir ni guardar.
@@ -63,7 +63,7 @@ días libres configurados.
 - RF-7: SI el estudiante marca más días fijos que el cupo o repite un día, ENTONCES EL SISTEMA muestra un error asociado a la selección de días y no guarda.
 - RF-8: CUANDO el cupo es 0, EL SISTEMA no ofrece días fijos y trata la semana sin días libres.
 - RF-9: CUANDO el estudiante guarda una configuración válida, EL SISTEMA la persiste como versión con vigencia del día local actual, la aplica al instante en Inicio y en Estadísticas, cierra el formulario y devuelve el foco al control de ajustes.
-- RF-10: CUANDO el estudiante cancela, pulsa Escape o hace clic fuera del formulario, EL SISTEMA descarta los cambios, cierra el formulario y devuelve el foco al control de ajustes.
+- RF-10: CUANDO el estudiante cancela o pulsa Escape, EL SISTEMA descarta los cambios, cierra el formulario y devuelve el foco al control de ajustes.
 - RF-11: SI el guardado falla, ENTONCES EL SISTEMA muestra el error en español, mantiene el formulario abierto con los valores introducidos y permite reintentar.
 - RF-12: SI no hay ninguna versión guardada, ENTONCES EL SISTEMA usa una meta de 180 minutos, cupo 0 y ningún día fijo.
 - RF-13: SI la configuración guardada es inválida, ENTONCES EL SISTEMA muestra un error explícito en Inicio y Estadísticas, no calcula métricas con ella y no la sustituye en silencio por la predeterminada. El estudiante puede sustituirla guardando una configuración válida desde Inicio; la sustitución es explícita, avisada y descarta la configuración inválida.
@@ -79,7 +79,7 @@ días libres configurados.
 - RF-23: CUANDO la configuración de días libres cambia a mitad de semana, EL SISTEMA aplica la nueva regla desde el día del cambio; los días anteriores conservan la regla que tenían y los sueltos ya consumidos se descuentan del nuevo cupo sin bajar de 0. Los días ya perdonados no se revocan aunque superen el nuevo cupo. Un cambio que solo modifica la meta no altera el cupo, los días fijos ni los sueltos consumidos.
 - RF-24: EL SISTEMA reinicia el cupo suelto disponible cada lunes y lo calcula de forma independiente para cada semana natural.
 - RF-25: EL SISTEMA muestra en Inicio una tarjeta «Días libres» solo cuando el cupo de la configuración vigente es mayor que 0.
-- RF-26: CUANDO todos los días libres del cupo son fijos, la tarjeta muestra los días fijos con un texto simple, por ejemplo «Día libre: sábado».
+- RF-26: CUANDO todos los días libres del cupo son fijos, la tarjeta muestra los días fijos con un texto simple, por ejemplo «Días libres fijos: sábado».
 - RF-27: CUANDO hay días sueltos, la tarjeta muestra los sueltos que quedan disponibles esta semana, por ejemplo «Días de descanso disponibles: 1»; si además hay días fijos, muestra también la lista de fijos en una línea aparte. La tarjeta se refiere siempre a la semana en curso, con independencia de la fecha de referencia seleccionada en Inicio.
 - RF-28: MIENTRAS el cupo suelto sea mayor que 0, la tarjeta de días libres permanece visible aunque el estudiante haya consumido todos los sueltos, mostrando «Días de descanso disponibles: 0».
 - RF-29: EL SISTEMA mantiene la tarjeta de días libres con el mismo tamaño que las tarjetas estándar de Inicio, sin cambiar de tamaño según su contenido; la tarjeta «Meta de hoy» queda excluida de esta regla.
@@ -165,7 +165,7 @@ días libres configurados.
 
 ## Dudas abiertas
 
-- [Resuelta] Aviso de salud: «Una meta de 10 h o más es muy exigente. Mantener horarios así durante periodos largos puede ser perjudicial para la salud.»
+- [Resuelta] Aviso de salud: «Una meta de 10 h o más es muy exigente. Mantener horarios así durante periodos largos sin el descanso adecuado puede ser perjudicial para la salud.»
 - [Resuelta] Calendario: se conservan los cinco niveles actuales con cortes 1/3 y 2/3; es la opción más sencilla y no añade colores.
 - [Resuelta] Error de configuración inválida: se muestra en Inicio y Estadísticas.
 - [Resuelta] Marca de día libre: punto visible en la celda, además del texto accesible, que convive con la meta, la selección y el día actual.

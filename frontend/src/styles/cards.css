@@ -27,6 +27,23 @@
   margin-bottom: 12px;
 }
 
+/* Cabecera con un control a la derecha: el título y el subtítulo conservan su
+   alineación y el control se ancla arriba, a la altura del título. */
+.card__header--with-action {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.card__header--with-action .card__action {
+  flex-shrink: 0;
+}
+
+.card__heading {
+  min-width: 0;
+}
+
 .card__title {
   margin: 0;
   font-size: 1rem;

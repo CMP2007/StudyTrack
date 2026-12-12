@@ -101,7 +101,7 @@ frontend/src/
   seed/                        # aviso de datos de ejemplo: api + diálogo
   sessions/                    # api, hooks, formulario, historial y nota reducible
                                # (notePreview.js, useNoteLayout.js, SessionNotes.jsx)
-  settings/                    # api, hook y formulario en línea de meta y días libres
+  settings/                    # api, hook y formulario emergente de meta y días libres
   stats/                       # api, hook, tarjetas, descansos, heatmap y preferencia de periodo
   themes/                      # api, hook, selector, gestor y borrado
   utils/                       # helpers de tiempo y fecha

@@ -92,13 +92,7 @@
   font-size: 0.88rem;
 }
 
-/* Tarjeta «Meta de hoy»: rueda de ajustes y formulario en línea. */
-.goal-card__top {
-  display: flex;
-  justify-content: flex-end;
-  margin-bottom: 4px;
-}
-
+/* Tarjeta «Meta de hoy»: la rueda de ajustes vive en su cabecera. */
 .goal-card__settings {
   display: grid;
   place-items: center;

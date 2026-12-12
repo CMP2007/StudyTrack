@@ -3,7 +3,7 @@ import Card from '../components/Card.jsx';
 import GoalSettingsForm from '../settings/GoalSettingsForm.jsx';
 import { formatMinutes, GOAL_MINUTES, goalProgress } from '../utils/time.js';
 
-/** Tarjeta «Meta de hoy» con la rueda de ajustes y el formulario en línea. */
+/** Tarjeta «Meta de hoy» con la rueda de ajustes y su formulario emergente. */
 function GoalTodayCard({ today, selected, recovery = false, recoveryMessage = '' }) {
   const [open, setOpen] = useState(false);
   const toggleRef = useRef(null);
@@ -13,32 +13,25 @@ function GoalTodayCard({ today, selected, recovery = false, recoveryMessage = ''
   const restDay = Boolean(today?.restDay);
   const progress = goalProgress(minutes, goalMinutes);
 
-  function handleToggle() {
-    const next = !open;
-    setOpen(next);
-    if (!next) toggleRef.current?.focus();
-  }
-
   return (
     <Card
       className="card--center goal-card"
       title={selected ? 'Meta del día' : 'Meta de hoy'}
       description={recovery ? 'Configuración no válida' : `Objetivo: ${formatMinutes(goalMinutes)}`}
-    >
-      <div className="goal-card__top">
+      action={
         <button
           ref={toggleRef}
           type="button"
           className="button button--ghost goal-card__settings"
-          data-goal-settings-toggle
           aria-label="Cambiar meta y días libres"
+          aria-haspopup="dialog"
           aria-expanded={open}
-          onClick={handleToggle}
+          onClick={() => setOpen(true)}
         >
           <span aria-hidden="true">⚙</span>
         </button>
-      </div>
-
+      }
+    >
       {recovery ? (
         <div className="goal-card__recovery">
           <p className="error">
@@ -84,19 +77,11 @@ function GoalTodayCard({ today, selected, recovery = false, recoveryMessage = ''
       )}
 
       {open && (
-        <>
-          {recovery && (
-            <p className="goal-settings__warning" role="status">
-              Al guardar, se sustituirá la configuración no válida por la que indiques.
-            </p>
-          )}
-          <GoalSettingsForm
-            open={open}
-            onClose={() => setOpen(false)}
-            returnFocusRef={toggleRef}
-            recovery={recovery}
-          />
-        </>
+        <GoalSettingsForm
+          open={open}
+          onClose={() => setOpen(false)}
+          recovery={recovery}
+        />
       )}
     </Card>
   );

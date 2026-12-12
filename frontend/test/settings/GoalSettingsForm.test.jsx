@@ -27,19 +27,18 @@ function mockSettings(overrides = {}) {
 }
 
 function Harness({ onSaved = vi.fn(), recovery = false, initialValues = null }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   const triggerRef = useRef(null);
 
   return (
     <>
-      <button ref={triggerRef} type="button" data-goal-settings-toggle>
+      <button ref={triggerRef} type="button" onClick={() => setOpen(true)}>
         Ajustes
       </button>
       <GoalSettingsForm
         open={open}
         onClose={() => setOpen(false)}
         onSaved={onSaved}
-        returnFocusRef={triggerRef}
         recovery={recovery}
         initialValues={initialValues}
       />
@@ -47,8 +46,20 @@ function Harness({ onSaved = vi.fn(), recovery = false, initialValues = null }) 
   );
 }
 
+function openForm() {
+  const trigger = screen.getByRole('button', { name: 'Ajustes' });
+  trigger.focus();
+  fireEvent.click(trigger);
+}
+
 function renderForm(props = {}) {
-  return render(<Harness {...props} />);
+  const result = render(<Harness {...props} />);
+  openForm();
+  return result;
+}
+
+function fixedDayButton(name) {
+  return screen.getByRole('button', { name });
 }
 
 function hoursInput() {
@@ -95,8 +106,8 @@ describe('GoalSettingsForm · valores y validación', () => {
 
     expect(hoursInput().value).toBe('4');
     expect(minutesInput().value).toBe('0');
-    expect(screen.getByRole('spinbutton', { name: /cupo semanal/i }).value).toBe('2');
-    expect(screen.getByRole('checkbox', { name: 'sábado' }).checked).toBe(true);
+    expect(screen.getByRole('spinbutton', { name: /días libres a la semana/i }).value).toBe('2');
+    expect(fixedDayButton('sábado').getAttribute('aria-pressed')).toBe('true');
     expect(document.activeElement).toBe(hoursInput());
   });
 
@@ -108,12 +119,12 @@ describe('GoalSettingsForm · valores y validación', () => {
     fireEvent.change(hoursInput(), { target: { value: '' } });
     fireEvent.change(minutesInput(), { target: { value: '' } });
 
-    expect(screen.getByText(/entre 15 y 1439 minutos/)).toBeTruthy();
+    expect(screen.getByText(/entre 15 minutos y 23:59 h/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Guardar' }).disabled).toBe(true);
 
     fireEvent.change(minutesInput(), { target: { value: '15' } });
 
-    expect(screen.queryByText(/entre 15 y 1439 minutos/)).toBeNull();
+    expect(screen.queryByText(/entre 15 minutos y 23:59 h/)).toBeNull();
     expect(screen.getByRole('button', { name: 'Guardar' }).disabled).toBe(false);
   });
 
@@ -169,7 +180,9 @@ describe('GoalSettingsForm · valores y validación', () => {
 
     fireEvent.change(minutesInput(), { target: { value: '0' } });
     fireEvent.change(hoursInput(), { target: { value: '10' } });
-    expect(screen.getByRole('status').textContent).toMatch(/10 h o más es muy exigente/);
+    expect(screen.getByRole('status').textContent).toMatch(
+      /10 h o más es muy exigente\.\s+Mantener horarios así durante periodos largos sin el descanso adecuado/,
+    );
 
     fireEvent.change(hoursInput(), { target: { value: '9' } });
     fireEvent.change(minutesInput(), { target: { value: '59' } });
@@ -183,15 +196,15 @@ describe('GoalSettingsForm · días libres', () => {
 
     renderForm();
 
-    const saturday = screen.getByRole('checkbox', { name: 'sábado' });
-    expect(saturday.checked).toBe(true);
+    const saturday = fixedDayButton('sábado');
+    expect(saturday.getAttribute('aria-pressed')).toBe('true');
     expect(saturday.disabled).toBe(false);
 
-    fireEvent.change(screen.getByRole('spinbutton', { name: /cupo semanal/i }), {
+    fireEvent.change(screen.getByRole('spinbutton', { name: /días libres a la semana/i }), {
       target: { value: '0' },
     });
 
-    expect(saturday.checked).toBe(false);
+    expect(saturday.getAttribute('aria-pressed')).toBe('false');
     expect(saturday.disabled).toBe(true);
     expect(screen.getByText('Con cupo 0 no hay días libres fijos.')).toBeTruthy();
   });
@@ -201,9 +214,9 @@ describe('GoalSettingsForm · días libres', () => {
 
     renderForm();
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'domingo' }));
+    fireEvent.click(fixedDayButton('domingo'));
 
-    expect(screen.getByText(/No puedes fijar más días libres que el cupo/)).toBeTruthy();
+    expect(screen.getByText(/No puedes fijar más días libres que los definidos por semana/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Guardar' }).disabled).toBe(true);
   });
 });
@@ -220,11 +233,11 @@ describe('GoalSettingsForm · guardado y cierre', () => {
 
     fireEvent.change(hoursInput(), { target: { value: '4' } });
     fireEvent.change(minutesInput(), { target: { value: '0' } });
-    fireEvent.change(screen.getByRole('spinbutton', { name: /cupo semanal/i }), {
+    fireEvent.change(screen.getByRole('spinbutton', { name: /días libres a la semana/i }), {
       target: { value: '2' },
     });
-    fireEvent.click(screen.getByRole('checkbox', { name: 'sábado' }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'domingo' }));
+    fireEvent.click(fixedDayButton('sábado'));
+    fireEvent.click(fixedDayButton('domingo'));
     fireEvent.click(screen.getByRole('button', { name: 'Guardar' }));
 
     await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
@@ -274,7 +287,7 @@ describe('GoalSettingsForm · guardado y cierre', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajustes' }));
   });
 
-  it('descarta al hacer clic fuera del formulario', async () => {
+  it('no se cierra al hacer clic fuera del diálogo', () => {
     mockSettings();
 
     render(
@@ -283,16 +296,14 @@ describe('GoalSettingsForm · guardado y cierre', () => {
         <button type="button">Fuera</button>
       </>,
     );
+    openForm();
 
     fireEvent.mouseDown(screen.getByRole('button', { name: 'Fuera' }));
 
-    expect(screen.queryByRole('spinbutton', { name: /horas/i })).toBeNull();
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajustes' })),
-    );
+    expect(screen.getByRole('spinbutton', { name: /horas/i })).toBeTruthy();
   });
 
-  it('no descarta al hacer clic dentro del formulario', () => {
+  it('no se cierra al hacer clic dentro del formulario', () => {
     mockSettings();
 
     renderForm();
@@ -311,7 +322,7 @@ describe('GoalSettingsForm · recuperación', () => {
 
     expect(hoursInput().value).toBe('3');
     expect(minutesInput().value).toBe('0');
-    expect(screen.getByRole('spinbutton', { name: /cupo semanal/i }).value).toBe('0');
+    expect(screen.getByRole('spinbutton', { name: /días libres a la semana/i }).value).toBe('0');
     expect(screen.getByRole('button', { name: 'Guardar' }).disabled).toBe(false);
   });
 
@@ -324,6 +335,6 @@ describe('GoalSettingsForm · recuperación', () => {
     });
 
     expect(hoursInput().value).toBe('2');
-    expect(screen.getByRole('checkbox', { name: 'sábado' }).checked).toBe(true);
+    expect(fixedDayButton('sábado').getAttribute('aria-pressed')).toBe('true');
   });
 });
