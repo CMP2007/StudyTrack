@@ -247,8 +247,10 @@ describe('GoalSettingsForm · guardado y cierre', () => {
       quota: 2,
       fixedDays: [5, 6],
     });
-    expect(screen.queryByRole('spinbutton', { name: /horas/i })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajustes' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('spinbutton', { name: /horas/i })).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ajustes' }));
+    });
   });
 
   it('mantiene el formulario y los valores si el guardado falla', async () => {

@@ -75,8 +75,8 @@ terminada. La mutación por reversión se comprueba en la verificación detallad
 
 - [x] `goalProgress(minutes, goalMinutes)` y textos de Estadísticas sin cifra fija.
 - [x] `heatmapLevel(minutes, goalMinutes)` con cortes 1/3, 2/3 y meta redondeados.
-- [x] `HeatCell` con meta del día, punto de día libre y texto accesible («día libre» sin clases;
-      minutos + «día libre» con clases).
+- [x] `HeatCell` con meta del día, marca diagonal de día libre y texto accesible («día libre» sin
+      clases; minutos + «día libre» con clases).
 - [x] `ActivityDaysCard` con «Días libres estudiados» y porcentaje
       `meta / (meta + sin meta)`.
 - Test: RF-15, RF-18, RF-19 y RF-30, incluidos meta 15/1439, cortes 1/3 y 2/3 y porcentaje sin
@@ -89,8 +89,8 @@ terminada. La mutación por reversión se comprueba en la verificación detallad
 - [x] Crear `RestDaysCard.jsx` y `restDayLabels.js` con el copy aprobado.
 - [x] Integrarla en `StatsDashboard` solo si `quota > 0`, siempre con la semana en curso, y pasar
       `stats.global.restDays` a `ActivityDaysCard`.
-- [x] Estilar la tarjeta y el punto de descanso en `rest.css`, sin altura propia, y añadir la hoja
-      a `index.css`.
+- [x] Estilar la tarjeta y la marca diagonal de descanso en `rest.css`, sin altura propia, y
+      añadir la hoja a `index.css`.
 - Test: RF-25, RF-26, RF-27, RF-28 y RF-29 (solo fijos, solo sueltos, híbrido, 0 disponibles,
   cupo 0 y tamaño estable).
 - Hecho cuando: la tarjeta muestra el copy correcto en los cuatro casos y no cambia de tamaño al

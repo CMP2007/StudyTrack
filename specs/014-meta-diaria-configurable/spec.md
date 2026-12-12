@@ -168,5 +168,5 @@ días libres configurados.
 - [Resuelta] Aviso de salud: «Una meta de 10 h o más es muy exigente. Mantener horarios así durante periodos largos sin el descanso adecuado puede ser perjudicial para la salud.»
 - [Resuelta] Calendario: se conservan los cinco niveles actuales con cortes 1/3 y 2/3; es la opción más sencilla y no añade colores.
 - [Resuelta] Error de configuración inválida: se muestra en Inicio y Estadísticas.
-- [Resuelta] Marca de día libre: punto visible en la celda, además del texto accesible, que convive con la meta, la selección y el día actual.
+- [Resuelta] Marca de día libre: diagonal visible en la celda, negra sin clases y blanca cuando hay actividad, además del texto accesible, que convive con la meta, la selección y el día actual.
 - [Resuelta] Copy de la tarjeta de días libres: se redacta en el plan.

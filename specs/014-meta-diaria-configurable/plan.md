@@ -214,18 +214,19 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
   `goalDays / (goalDays + notMet)` (RF-30).
 - `frontend/src/stats/heatmapLevel.js`: `heatmapLevel(minutes, goalMinutes)` con cortes
   `round(goal/3)` y `round(2·goal/3)` y máximo en `goal`; conserva los 5 niveles (RF-18).
-- `frontend/src/stats/HeatCell.jsx`: usa la meta del día, pinta un punto de día libre y compone
-  el texto accesible: sin clases y libre → «día libre»; con clases → minutos y «día libre»;
-  convive con meta, selección y día actual (RF-19).
+- `frontend/src/stats/HeatCell.jsx`: usa la meta del día, pinta una marca diagonal de día libre
+  (negra sin clases y blanca cuando hay actividad) y compone el texto accesible: sin clases y
+  libre → «día libre»; con clases → minutos y «día libre»; convive con meta, selección y día
+  actual (RF-19).
 - `frontend/src/stats/StatsPanel.jsx`: sustituye «Días con 3h o más» por un texto que no fija una
   cifra (RF-15).
 - Estilos: se reutilizan las clases existentes de formulario, botones, tarjetas y errores. Las
   clases compartidas `.form-grid`, `.duration__inputs` y `.duration__item` se mueven de
   `sessions.css` a `forms.css`, que también recibe el aviso de salud y el error de configuración;
-  `sessions.css` conserva solo lo propio de las sesiones. La tarjeta de días libres y el punto de
-  la celda van a una hoja nueva `rest.css`. `heatmap.css` ya tiene 194 líneas, así que no se le
-  añaden reglas de descanso. `index.css` importa `rest.css` en orden de cascada y ninguna hoja
-  supera 200 líneas.
+  `sessions.css` conserva solo lo propio de las sesiones. La tarjeta de días libres y la marca
+  diagonal de la celda van a una hoja nueva `rest.css`. `heatmap.css` ya tiene 194 líneas, así que
+  no se le añaden reglas de descanso. `index.css` importa `rest.css` en orden de cascada y ninguna
+  hoja supera 200 líneas.
 
 ## Archivos afectados
 
@@ -263,7 +264,7 @@ La memoización de la racha pasa a usar como clave el día de referencia y la fi
 | `frontend/src/utils/time.js` | `goalProgress` con meta como parámetro. |
 | `frontend/src/styles/forms.css` | Clases compartidas de formulario, aviso de salud y error de configuración. |
 | `frontend/src/styles/sessions.css` | Mover a `forms.css` las clases compartidas de formulario y duración. |
-| `frontend/src/styles/rest.css` | Estilos de la tarjeta de días libres y del punto de descanso. |
+| `frontend/src/styles/rest.css` | Estilos de la tarjeta de días libres y de la marca diagonal de descanso. |
 | `frontend/src/styles/index.css` | Importar `rest.css` en orden. |
 | `frontend/test/settings/*.test.jsx` | Formulario, carga, reintento, teclado, foco, aviso y errores. |
 | `frontend/test/stats/*.test.jsx` | Tarjetas, calendario, textos, escala y recuperación con 422. |

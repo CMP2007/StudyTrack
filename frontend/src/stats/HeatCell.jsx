@@ -19,12 +19,14 @@ function HeatCell({ day, selected = false, today = false, onSelect }) {
   if (!day) return <span className="heatmap__cell heatmap__cell--empty" aria-hidden="true" />;
 
   const goalMinutes = day.goalMinutes ?? GOAL_MINUTES;
+  const restWorked = day.restDay && day.minutes > 0;
   const dateLabel = `${formatDateLong(day.date)}: ${describeDay(day)}`;
   const className = [
     'heatmap__cell',
     `heatmap__cell--l${heatmapLevel(day.minutes, goalMinutes)}`,
     day.goalMet ? 'heatmap__cell--goal' : '',
     day.restDay ? 'heatmap__cell--rest' : '',
+    restWorked ? 'heatmap__cell--rest-worked' : '',
     selected ? 'heatmap__cell--selected' : '',
     today ? 'heatmap__cell--today' : '',
   ]

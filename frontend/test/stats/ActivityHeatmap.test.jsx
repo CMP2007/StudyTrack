@@ -341,6 +341,7 @@ describe('ActivityHeatmap · días libres y meta por día (RF-18, RF-19)', () =>
     const cell = calendarCells(container)[2];
 
     expect(cell.className).toContain('heatmap__cell--rest');
+    expect(cell.className).not.toContain('heatmap__cell--rest-worked');
     expect(cell.getAttribute('aria-label')).toContain('día libre');
     expect(cell.getAttribute('aria-label')).not.toContain('sin clases');
     expect(cell.getAttribute('title')).toContain('día libre');
@@ -359,6 +360,7 @@ describe('ActivityHeatmap · días libres y meta por día (RF-18, RF-19)', () =>
     const cell = calendarCells(container)[2];
 
     expect(cell.className).toContain('heatmap__cell--rest');
+    expect(cell.className).toContain('heatmap__cell--rest-worked');
     expect(cell.getAttribute('aria-label')).toContain('mié 14 oct 2026: 1h 30m · día libre');
   });
 
@@ -377,6 +379,7 @@ describe('ActivityHeatmap · días libres y meta por día (RF-18, RF-19)', () =>
     const cell = calendarCells(container)[3];
 
     expect(cell.className).toContain('heatmap__cell--rest');
+    expect(cell.className).toContain('heatmap__cell--rest-worked');
     expect(cell.className).toContain('heatmap__cell--goal');
     expect(cell.className).toContain('heatmap__cell--selected');
     expect(cell.className).toContain('heatmap__cell--today');
