@@ -1,7 +1,7 @@
 # Spec 014 — Meta diaria configurable, días libres y descansos indicados
 
 > Origen: petición
-> Estado: implementada (2026-12-11)
+> Estado: implementada (2026-12-11; ajuste de tarjetas 2026-12-13)
 
 ## Contexto y objetivo
 
@@ -82,8 +82,8 @@ días libres configurados.
 - RF-26: CUANDO todos los días libres del cupo son fijos, la tarjeta muestra los días fijos con un texto simple, por ejemplo «Días libres fijos: sábado».
 - RF-27: CUANDO hay días sueltos, la tarjeta muestra los sueltos que quedan disponibles esta semana, por ejemplo «Días de descanso disponibles: 1»; si además hay días fijos, muestra también la lista de fijos en una línea aparte. La tarjeta se refiere siempre a la semana en curso, con independencia de la fecha de referencia seleccionada en Inicio.
 - RF-28: MIENTRAS el cupo suelto sea mayor que 0, la tarjeta de días libres permanece visible aunque el estudiante haya consumido todos los sueltos, mostrando «Días de descanso disponibles: 0».
-- RF-29: EL SISTEMA mantiene la tarjeta de días libres con el mismo tamaño que las tarjetas estándar de Inicio, sin cambiar de tamaño según su contenido; la tarjeta «Meta de hoy» queda excluida de esta regla.
-- RF-30: EL SISTEMA añade a la tarjeta «Días con actividad» un tercer campo «Días libres estudiados» con los días libres con clases que no alcanzaron su meta. «Sin meta» son los días con actividad que no son libres y no alcanzaron su meta. Esos días libres estudiados no se incluyen en el porcentaje de cumplimiento: el porcentaje es «meta cumplida» dividido entre «meta cumplida» más «sin meta». Cada día aparece exactamente en una de las tres categorías y las tres suman los días con actividad.
+- RF-29: EL SISTEMA mantiene las tarjetas estándar de Inicio, incluidas «Meta de hoy» y «Días libres», con el mismo tamaño por fila y sin cambiar de tamaño según su contenido.
+- RF-30: EL SISTEMA añade a la tarjeta «Días con actividad» un tercer campo «Días libres estudiados» con los días libres con clases que no alcanzaron su meta. «Sin meta» son los días con actividad que no son libres y no alcanzaron su meta. Esos días libres estudiados no se incluyen en el porcentaje de cumplimiento: el porcentaje es «meta cumplida» dividido entre «meta cumplida» más «sin meta» y se muestra en la tarjeta «Cumplimiento de la meta», la última de Inicio. Cada día aparece exactamente en una de las tres categorías y las tres suman los días con actividad.
 - RF-31: EL SISTEMA conserva la accesibilidad del formulario: etiquetas asociadas a cada campo, errores anunciados y asociados al campo, aviso de salud legible por tecnologías de asistencia, cierre con Escape y sin scroll horizontal a 375 px.
 - RF-32: EL SISTEMA rechaza y no persiste cualquier configuración inválida, venga del formulario o de otra vía, con los mismos criterios de validación en el origen que el resto de entradas del proyecto.
 
@@ -170,3 +170,12 @@ días libres configurados.
 - [Resuelta] Error de configuración inválida: se muestra en Inicio y Estadísticas.
 - [Resuelta] Marca de día libre: diagonal visible en la celda, negra sin clases y blanca cuando hay actividad, además del texto accesible, que convive con la meta, la selección y el día actual.
 - [Resuelta] Copy de la tarjeta de días libres: se redacta en el plan.
+
+## Ajustes posteriores
+
+### 2026-12-13 — Tarjetas de Inicio
+
+- «Meta de hoy» comparte altura por fila con el resto de tarjetas; sustituye la exclusión anterior de RF-29.
+- El porcentaje global de cumplimiento sale de «Días con actividad» a la tarjeta «Cumplimiento de la meta», siempre la última; la fórmula de RF-30 no cambia.
+- «Esta semana» muestra siempre las horas semanales y la materia más estudiada; deja de cambiar a «Horas del día».
+- Al elegir una fecha, solo «Meta del día» usa sus datos y el resto de tarjetas se atenúan.
