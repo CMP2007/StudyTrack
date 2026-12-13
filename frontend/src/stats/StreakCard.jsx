@@ -12,7 +12,7 @@ function StreakCard({ streak }) {
         <span className="metric__unit">{current === 1 ? 'día' : 'días'}</span>
       </div>
       <p className="metric__hint">
-        🔥 Mejor racha: {best} {best === 1 ? 'día' : 'días'}
+        🔥 Mejor racha: <strong>{best}</strong> {best === 1 ? 'día' : 'días'}
       </p>
     </Card>
   );
