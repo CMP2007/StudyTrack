@@ -18,16 +18,10 @@ describe('ActivityDaysCard · días libres estudiados (RF-30)', () => {
     expect(screen.getByText('10')).toBeTruthy();
   });
 
-  it('calcula el porcentaje solo con meta y sin meta, excluyendo los libres', () => {
+  it('no repite el porcentaje global: vive en su propia tarjeta', () => {
     render(<ActivityDaysCard activeDays={10} goalDays={6} restDays={2} />);
 
-    expect(screen.getByText('75% de cumplimiento de la meta')).toBeTruthy();
-  });
-
-  it('muestra 0 % cuando no hay días computables', () => {
-    render(<ActivityDaysCard activeDays={3} goalDays={0} restDays={3} />);
-
-    expect(screen.getByText('0% de cumplimiento de la meta')).toBeTruthy();
+    expect(screen.queryByText(/% de cumplimiento de la meta/)).toBeNull();
   });
 
   it('usa singular cuando solo hay un día de cada categoría', () => {
@@ -42,6 +36,6 @@ describe('ActivityDaysCard · días libres estudiados (RF-30)', () => {
     render(<ActivityDaysCard activeDays={1} goalDays={0} restDays={2} />);
 
     expect(breakdown('Sin meta')).toContain('0');
-    expect(screen.getByText('0% de cumplimiento de la meta')).toBeTruthy();
+    expect(screen.queryByText(/% de cumplimiento de la meta/)).toBeNull();
   });
 });

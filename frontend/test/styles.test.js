@@ -335,6 +335,40 @@ describe('fecha de referencia de Inicio', () => {
   });
 });
 
+describe('tarjetas de Inicio', () => {
+  it('no encadena márgenes dentro de la rejilla', () => {
+    const cards = cssSource('cards.css');
+
+    expect(ruleBody(cards, '.cards > .card + .card')).toContain('margin-top: 0');
+  });
+
+  it('atenúa las tarjetas que no son la meta al enfocar una fecha', () => {
+    const cards = cssSource('cards.css');
+    const rule = ruleBody(cards, '.cards--focused > .card:not(.goal-card)');
+
+    expect(rule).toContain('opacity');
+  });
+
+  it('destaca el porcentaje de cumplimiento en su tarjeta', () => {
+    const cards = cssSource('cards.css');
+
+    expect(ruleBody(cards, '.compliance-card .metric__value')).toContain('font-size');
+  });
+
+  it('devuelve el color del texto al dato destacado de una pista', () => {
+    const cards = cssSource('cards.css');
+
+    expect(ruleBody(cards, '.metric__hint strong')).toContain('var(--text)');
+  });
+
+  it('centra el desglose de días y no separa el número de su unidad', () => {
+    const cards = cssSource('cards.css');
+
+    expect(ruleBody(cards, '.goal-breakdown li')).toContain('text-align: center');
+    expect(ruleBody(cards, '.goal-breakdown__value')).toContain('white-space: nowrap');
+  });
+});
+
 describe('calendario de actividad adaptable (spec 013)', () => {
   it('centra la cuadrícula en su panel', () => {
     const heatmap = cssSource('heatmap.css');

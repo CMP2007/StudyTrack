@@ -17,6 +17,21 @@
   margin-top: 16px;
 }
 
+/* Dentro de la rejilla no se encadenan márgenes: todas las tarjetas de una
+   fila comparten altura y alineación. */
+.cards > .card + .card {
+  margin-top: 0;
+}
+
+.cards > .card {
+  transition: opacity 0.2s ease;
+}
+
+/* Con una fecha enfocada, solo «Meta del día» muestra los datos de ese día. */
+.cards--focused > .card:not(.goal-card) {
+  opacity: 0.55;
+}
+
 .card--center {
   display: flex;
   flex-direction: column;
@@ -77,6 +92,17 @@
   font-size: 0.85rem;
 }
 
+/* El dato destacado de la pista (por ejemplo, la materia) recupera el color
+   del texto para no quedar atenuado como la etiqueta. */
+.metric__hint strong {
+  color: var(--text);
+}
+
+/* El porcentaje global de cumplimiento es la métrica destacada de su tarjeta. */
+.compliance-card .metric__value {
+  font-size: 2.6rem;
+}
+
 .goal-status {
   display: flex;
   align-items: center;
@@ -131,6 +157,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  text-align: center;
 }
 
 .goal-breakdown__label {
@@ -141,6 +168,7 @@
 .goal-breakdown__value {
   font-size: 1.15rem;
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .goal-breakdown__unit {

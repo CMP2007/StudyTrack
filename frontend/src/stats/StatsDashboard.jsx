@@ -5,6 +5,7 @@ import { formatDateLong, todayString } from '../utils/date.js';
 import { useStats } from './useStats.js';
 import ActivityDaysCard from './ActivityDaysCard.jsx';
 import ActivityHeatmap from './ActivityHeatmap.jsx';
+import ComplianceCard from './ComplianceCard.jsx';
 import GoalTodayCard from './GoalTodayCard.jsx';
 import PeriodFilter, { PERIOD_OPTIONS } from './PeriodFilter.jsx';
 import { readStoredPeriod, saveStoredPeriod } from './periodPreference.js';
@@ -53,7 +54,7 @@ function StatsDashboard() {
       {selectedDate && !recovery && (
         <div className="selection-banner">
           <span>
-            Mostrando datos del <strong>{formatDateLong(selectedDate)}</strong>
+            Mostrando datos del <strong>{formatDateLong(selectedDate)}</strong> en «Meta del día»
           </span>
           <button type="button" className="button button--ghost" onClick={() => setSelectedDate(null)}>
             Deshacer
@@ -64,7 +65,7 @@ function StatsDashboard() {
       {recovery && <p className="error" role="alert">{error}</p>}
       {stats?.notice && <StatusNotice>{stats.notice}</StatusNotice>}
 
-      <div className="cards">
+      <div className={`cards${selectedDate ? ' cards--focused' : ''}`}>
         {recovery ? (
           <GoalTodayCard recovery recoveryMessage={error} />
         ) : (
@@ -72,8 +73,7 @@ function StatsDashboard() {
             <GoalTodayCard today={stats.today} selected={Boolean(selectedDate)} />
             <WeeklyHoursCard
               minutes={stats.summary.totalMinutes}
-              dayMinutes={stats.today.minutes}
-              selected={Boolean(selectedDate)}
+              topSubject={stats.summary.subjects[0] ?? null}
             />
             <StreakCard streak={stats.global.streak} />
             <ActivityDaysCard
@@ -82,6 +82,11 @@ function StatsDashboard() {
               restDays={stats.global.restDays}
             />
             {stats.rest.quota > 0 && <RestDaysCard rest={stats.rest} />}
+            <ComplianceCard
+              activeDays={stats.global.activeDays}
+              goalDays={stats.global.goalDays}
+              restDays={stats.global.restDays}
+            />
           </>
         )}
       </div>

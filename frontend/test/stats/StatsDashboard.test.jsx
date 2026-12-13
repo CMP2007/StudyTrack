@@ -80,6 +80,55 @@ describe('StatsDashboard · fecha de referencia', () => {
     expect(screen.getByText(/Mostrando datos del/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Deshacer' })).toBeTruthy();
   });
+
+  it('mantiene la semana y atenúa el resto de tarjetas al enfocar una fecha', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+
+    renderDashboard();
+
+    const input = await screen.findByLabelText('Fecha de referencia');
+    fireEvent.change(input, { target: { value: '2026-10-15' } });
+
+    await waitFor(() =>
+      expect(statsApiMock.get).toHaveBeenLastCalledWith(
+        expect.objectContaining({ date: '2026-10-15' }),
+      ),
+    );
+
+    const cards = document.querySelector('.cards');
+    expect(cards.classList.contains('cards--focused')).toBe(true);
+    expect(screen.getByText('Esta semana')).toBeTruthy();
+    expect(screen.queryByText('Horas del día')).toBeNull();
+    expect(screen.getByText('Esta semana').closest('.card').textContent).toContain('4h');
+    expect(
+      screen.getByText(/Materia más estudiada/).closest('p').textContent,
+    ).toBe('Materia más estudiada: Matemáticas');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+
+    expect(cards.classList.contains('cards--focused')).toBe(false);
+  });
+});
+
+describe('StatsDashboard · cumplimiento global', () => {
+  it('coloca el porcentaje en una tarjeta propia al final, después de días libres', async () => {
+    statsApiMock.get.mockResolvedValue(
+      buildStats({
+        rest: { quota: 3, fixedDays: [5], looseTotal: 2, looseAvailable: 1 },
+      }),
+    );
+
+    renderDashboard();
+
+    expect(await screen.findByText('Cumplimiento de la meta')).toBeTruthy();
+    expect(screen.getByText('75%')).toBeTruthy();
+
+    const cards = [...document.querySelectorAll('.cards > .card')];
+    expect(cards.at(-1).querySelector('.card__title').textContent).toBe(
+      'Cumplimiento de la meta',
+    );
+    expect(cards.at(-2).querySelector('.card__title').textContent).toBe('Días libres');
+  });
 });
 
 describe('StatsDashboard · rango del calendario', () => {
