@@ -48,6 +48,10 @@
  * @property {number} totalSessions
  * @property {number} activeDays
  * @property {number} goalDays
+ * @property {number} totalDays
+ * @property {number|null} averageActiveDayMinutes
+ * @property {number|null} averageTotalDayMinutes
+ * @property {number} compliancePercent
  * @property {LongestClass|null} longestClass
  * @property {Subject[]} subjects
  *
@@ -90,10 +94,18 @@
  * @property {number} looseTotal
  * @property {number} looseAvailable
  *
+ * @typedef {Object} RestPeriod
+ * @property {number} takenDays
+ * @property {number} activeDays
+ * @property {number} goalDays
+ * @property {number} totalMinutes
+ * @property {Subject[]} topSubjects
+ *
  * @typedef {Object} Stats
  * @property {PeriodRange} period
  * @property {Summary} summary
  * @property {Global} global
+ * @property {RestPeriod} restPeriod
  * @property {Today} today
  * @property {Heatmap} heatmap
  * @property {RestSummary} rest
@@ -262,6 +274,10 @@ const STATS = object({
     totalSessions: NUMBER,
     activeDays: NUMBER,
     goalDays: NUMBER,
+    totalDays: NUMBER,
+    averageActiveDayMinutes: nullable(NUMBER),
+    averageTotalDayMinutes: nullable(NUMBER),
+    compliancePercent: NUMBER,
     longestClass: nullable(
       object({
         id: STRING,
@@ -290,6 +306,20 @@ const STATS = object({
       current: NUMBER,
       best: NUMBER,
     }),
+  }),
+  restPeriod: object({
+    takenDays: NUMBER,
+    activeDays: NUMBER,
+    goalDays: NUMBER,
+    totalMinutes: NUMBER,
+    topSubjects: arrayOf(
+      object({
+        themeId: STRING,
+        name: STRING,
+        minutes: NUMBER,
+        sessions: NUMBER,
+      }),
+    ),
   }),
   today: object({
     date: STRING,

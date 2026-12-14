@@ -57,6 +57,10 @@ function buildStats(overrides = {}) {
       totalSessions: 2,
       activeDays: 2,
       goalDays: 1,
+      totalDays: 3,
+      averageActiveDayMinutes: 120,
+      averageTotalDayMinutes: 80,
+      compliancePercent: 50,
       longestClass: {
         id: 'session-1',
         themeId: 'theme-1',
@@ -73,6 +77,13 @@ function buildStats(overrides = {}) {
       goalDays: 6,
       restDays: 1,
       streak: { current: 2, best: 5 },
+    },
+    restPeriod: {
+      takenDays: 1,
+      activeDays: 1,
+      goalDays: 0,
+      totalMinutes: 60,
+      topSubjects: [{ themeId: 'theme-1', name: 'Matemáticas', minutes: 60, sessions: 1 }],
     },
     today: {
       date: '2026-10-15',
@@ -107,6 +118,34 @@ describe('domain-contracts · métricas', () => {
     stats.summary.longestClass = null;
 
     assert.deepEqual(validateStats(stats), []);
+  });
+
+  it('acepta promedios nulos cuando no hay denominador', () => {
+    const stats = buildStats();
+    stats.summary.averageActiveDayMinutes = null;
+    stats.summary.averageTotalDayMinutes = null;
+
+    assert.deepEqual(validateStats(stats), []);
+  });
+
+  it('señala un promedio ausente con su ruta', () => {
+    const stats = buildStats();
+    delete stats.summary.averageActiveDayMinutes;
+
+    const issues = validateStats(stats);
+
+    assert.equal(issues.length, 1);
+    assert.match(issues[0], /summary\.averageActiveDayMinutes/);
+  });
+
+  it('señala un bloque de días libres incompleto con su ruta', () => {
+    const stats = buildStats();
+    delete stats.restPeriod.takenDays;
+
+    const issues = validateStats(stats);
+
+    assert.equal(issues.length, 1);
+    assert.match(issues[0], /restPeriod\.takenDays/);
   });
 
   it('tolera campos adicionales', () => {

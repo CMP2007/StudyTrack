@@ -13,6 +13,12 @@
   justify-content: flex-end;
 }
 
+/* Si los periodos ocupan toda la fila, la fecha cae a la siguiente línea;
+   el margen automático la mantiene pegada a la derecha en vez de a la izquierda. */
+.period-filter > .field {
+  margin-left: auto;
+}
+
 .segmented {
   display: inline-flex;
   flex-wrap: wrap;
@@ -61,11 +67,77 @@
 }
 
 .subject__name {
+  min-width: 0;
   font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.subject__stats {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .subject__value {
   color: var(--muted);
+  white-space: nowrap;
+}
+
+/* El porcentaje comparte tamaño con el título de la tarjeta y usa el tono
+   oscuro de la barra para leerse como el dato final de la fila. */
+.subject__percent {
+  color: var(--primary);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rest-subjects .subject__top {
+  margin-bottom: 0;
+}
+
+.stats-section {
+  margin-bottom: 16px;
+}
+
+.stats-section__title {
+  margin: 0 0 12px;
+  font-size: 1.1rem;
+}
+
+/* Promedios: dos columnas que se apilan cuando la tarjeta es estrecha. */
+.averages {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.average {
+  min-width: 0;
+}
+
+/* Los promedios son datos de apoyo: bajan un 30 % respecto a la métrica
+   principal y la etiqueta queda más pegada al valor. */
+.average .metric__value {
+  font-size: 1.33rem;
+}
+
+.average .metric__hint {
+  margin-top: 2px;
+}
+
+/* El porcentaje de cumplimiento es el dato destacado de la tarjeta de meta. */
+.goal-card__compliance {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.goal-card__compliance strong {
+  color: var(--primary);
+  font-size: 1.5rem;
+  font-weight: 700;
 }
 
 .subject__track {
@@ -83,6 +155,7 @@
 
 .longest__title {
   margin: 0;
+  font-size: 1.3rem;
   font-weight: 700;
 }
 

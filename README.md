@@ -26,7 +26,7 @@ Aplicación para el **control de tus horas de estudio**.
 - **Inicio**: selector de fecha de referencia alineado a la derecha, que enfoca «Meta del día» y el calendario; meta diaria configurable, racha actual y récord, horas de la semana con la materia más estudiada, días con meta cumplida, tarjeta de días libres (cuando hay cupo) y porcentaje global de cumplimiento de la meta, siempre en la última tarjeta. Las tarjetas comparten tamaño por fila y, al elegir una fecha, solo «Meta del día» usa los datos de ese día mientras el resto se atenúa. Incluye calendario de actividad (heatmap). El calendario adapta el tamaño de sus recuadros al periodo elegido (semana, 2 semanas, mes, 3/6/12 meses y año), aprovecha el ancho del panel sin desbordar (2 semanas usa el 78 % y el mes tiene un tope de 36 px) y resalta el día de hoy con un borde propio. Rotula los días de la semana (cabecera de columnas en semana, 2 semanas y mes; columna a la izquierda en los periodos agrupados por mes) y, en el mes, reparte las semanas en dos por fila; en los periodos de varios meses cada día se queda en su mes aunque la columna semanal quede incompleta. El rango elegido se recuerda entre visitas.
 - **Meta y días libres configurables**: la rueda de «Meta de hoy» abre un formulario emergente para fijar la meta (horas y minutos), el cupo semanal de días libres (0–6) y los días fijos, que se eligen con botones conmutables. Al guardar se crea una versión con vigencia del día actual y se aplica al instante en Inicio y Estadísticas; el pasado no se recalcula. Un día libre con meta suma a la racha y, sin meta, no la rompe; los días libres se indican siempre en la tarjeta y en el calendario.
 - **Historial**: listado completo con filtros por fecha, por temática y búsqueda en las observaciones; editar y eliminar (con confirmación). Las observaciones se muestran en una línea con desvanecido y un control «Mostrar más»/«Mostrar menos» cuando no caben; la vista expandida conserva los saltos de línea y el control solo aparece si el texto no cabe.
-- **Estadísticas**: horas por periodo (día, semana, 2 semanas, mes, 3/6/12 meses y año), horas por temática, clase más larga y totales históricos. El selector distingue «Últimos 12 meses» de «Año natural (ene–dic)». El periodo elegido se recuerda entre visitas.
+- **Estadísticas**: horas por periodo (día, semana, 2 semanas, mes, 3/6/12 meses, año natural y «Todos los registros»), horas promedio por día activo y por día total, horas por temática con su porcentaje, clase más larga y días libres del periodo. El selector distingue «Últimos 12 meses» de «Año natural»; con «Todos los registros» se oculta la fecha de referencia, el calendario no ofrece ese periodo y todas las tarjetas abarcan el histórico. El periodo elegido se recuerda entre visitas.
 - **Direcciones de pestaña**: cada pestaña tiene una URL propia (`#/inicio`, `#/historial` y `#/estadisticas`).
   Se puede recargar o compartir el enlace de una pestaña y Atrás/Adelante recorren las pestañas
   visitadas; una dirección vacía o desconocida abre Inicio sin dejar una entrada inútil. Los filtros y
@@ -179,11 +179,18 @@ mensaje explícito; guardar desde Inicio descarta las versiones inválidas y con
   "summary": { "totalMinutes", "totalSessions",
                "activeDays",   // días con clases en el periodo
                "goalDays",     // días con meta cumplida en el periodo
+               "totalDays",    // días activos + libres tomados (cada uno una vez)
+               "averageActiveDayMinutes",  // totalMinutes / activeDays, o null
+               "averageTotalDayMinutes",   // totalMinutes / totalDays, o null
+               "compliancePercent",        // meta cumplida / días computables, 0 sin denominador
                "longestClass": { "id", "themeId", "name", "date", "durationMinutes" },
                "subjects": [ { "themeId", "name", "minutes", "sessions" } ] },
   "global":  { "totalMinutes", "totalSessions",
                "activeDays", "goalDays", "restDays",    // históricos (todos los días)
                "streak": { "current", "best" } },      // global hasta hoy
+  "restPeriod": { "takenDays",   // días libres ya transcurridos dentro del periodo
+                  "activeDays", "goalDays", "totalMinutes",
+                  "topSubjects": [ { "themeId", "name", "minutes", "sessions" } ] }, // máx. 3
   "today":   { "date", "minutes", "goalMinutes", "goalMet", "restDay" },  // día de referencia
   "heatmap": { "range", "label", "from", "to",
                "days": [ { "date", "minutes", "goalMinutes", "goalMet", "restDay" } ] },
@@ -196,6 +203,12 @@ Cada día del calendario lleva su propia `goalMinutes` (la meta vigente en esa f
 umbrales de intensidad son 1/3, 2/3 y la meta redondeados al minuto. `rest` resume la semana en curso
 (fijos, sueltos totales y disponibles) con independencia de la fecha de referencia; `restDays` cuenta
 los días libres con clases que no alcanzaron su meta.
+
+`restPeriod` resume los días libres **ya transcurridos** dentro del periodo (un día fijo futuro no
+cuenta como tomado). `compliancePercent` usa el mismo criterio que Inicio: meta cumplida sobre los
+días computables, excluyendo los días libres con actividad que no alcanzaron la meta. El periodo
+`all` abarca de la primera a la última clase guardada e ignora `date`; sin clases deja los promedios
+en `null` y las métricas a cero. El calendario (`heatmap`) no acepta `all` y responde `400` si llega.
 
 Las horas se agrupan por `themeId` del catálogo y el nombre mostrado es el actual: renombrar una
 temática cambia `name` en `longestClass` y `subjects` sin recalcular las horas. Una clase que

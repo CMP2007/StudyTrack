@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContractError } from 'domain-contracts';
 import { ApiError } from '../../src/api/ApiError.js';
@@ -59,7 +59,8 @@ describe('StatsPanel · periodos y etiquetas', () => {
       '3 meses',
       '6 meses',
       'Últimos 12 meses',
-      'Año natural (ene–dic)',
+      'Año natural',
+      'Todos los registros',
     ]);
 
     fireEvent.click(screen.getByRole('button', { name: '2 semanas' }));
@@ -72,8 +73,126 @@ describe('StatsPanel · periodos y etiquetas', () => {
   });
 });
 
+describe('StatsPanel · tarjetas nuevas', () => {
+  it('muestra los promedios y elimina la tarjeta global', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    expect(await screen.findByText('Horas promedio')).toBeTruthy();
+    const card = screen.getByText('Horas promedio').closest('.card');
+
+    expect(within(card).getByText('2h')).toBeTruthy();
+    expect(within(card).getByText('1h 20m')).toBeTruthy();
+    expect(within(card).getByText('Días activos')).toBeTruthy();
+    expect(within(card).getByText('Días totales (activos + libres)')).toBeTruthy();
+    expect(screen.queryByText('Global')).toBeNull();
+  });
+
+  it('muestra «Sin datos» en los promedios sin denominador', async () => {
+    const stats = buildStats();
+    stats.summary.averageActiveDayMinutes = null;
+    stats.summary.averageTotalDayMinutes = null;
+    statsApiMock.get.mockResolvedValue(stats);
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    const card = (await screen.findByText('Horas promedio')).closest('.card');
+    expect(within(card).getAllByText('Sin datos')).toHaveLength(2);
+  });
+
+  it('muestra la mejor racha y el cumplimiento en la tarjeta de meta', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    expect(await screen.findByText('Días que alcanzaron su meta')).toBeTruthy();
+    expect(screen.queryByText('Días meta del periodo')).toBeNull();
+    expect(screen.getByText(/🔥 Mejor racha:/)).toBeTruthy();
+    expect(screen.getByText('5 días')).toBeTruthy();
+    expect(screen.getByText('50 %')).toBeTruthy();
+    expect(screen.getByText(/de cumplimiento/)).toBeTruthy();
+  });
+});
+
+describe('StatsPanel · días libres', () => {
+  it('oculta la sección cuando no hay días libres tomados', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    await screen.findByText('Horas del periodo');
+    expect(screen.queryByText('Días tomados')).toBeNull();
+  });
+
+  it('muestra las tres tarjetas con actividad y temáticas', async () => {
+    statsApiMock.get.mockResolvedValue(
+      buildStats({
+        restPeriod: {
+          takenDays: 2,
+          activeDays: 1,
+          goalDays: 1,
+          totalMinutes: 120,
+          topSubjects: [
+            { themeId: 'theme-1', name: 'Matemáticas', minutes: 80, sessions: 1 },
+            { themeId: 'theme-2', name: 'Física', minutes: 40, sessions: 1 },
+          ],
+        },
+      }),
+    );
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    expect(await screen.findByText('Días libres')).toBeTruthy();
+    expect(screen.getByText('Días tomados')).toBeTruthy();
+    expect(screen.getByText('Actividad en días libres')).toBeTruthy();
+    expect(screen.getByText('Temáticas en días libres')).toBeTruthy();
+
+    const section = screen.getByText('Días libres').closest('section');
+    expect(within(section).getByText(/Con actividad:/)).toBeTruthy();
+    expect(within(section).getAllByText(/\(50 %\)/)).toHaveLength(2);
+    expect(within(section).getByText('1h 20m')).toBeTruthy();
+    expect(within(section).getByText('67 %')).toBeTruthy();
+  });
+
+  it('coloca la sección entre «Horas por temática» y «Registros del periodo»', async () => {
+    statsApiMock.get.mockResolvedValue(
+      buildStats({
+        restPeriod: {
+          takenDays: 1,
+          activeDays: 0,
+          goalDays: 0,
+          totalMinutes: 0,
+          topSubjects: [],
+        },
+      }),
+    );
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    await screen.findByText('Días tomados');
+
+    const subjects = screen.getByText('Horas por temática').closest('.card');
+    const section = screen.getByText('Días libres').closest('section');
+    const records = screen.getByText('Registros del periodo').closest('.card');
+
+    expect(
+      subjects.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      section.compareDocumentPosition(records) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+});
+
 describe('StatsPanel', () => {
-  it('no fija una cifra de horas en la tarjeta de días con meta (RF-15)', async () => {
+  it('no fija una cifra de horas en la tarjeta de días con meta (RF-17)', async () => {
     statsApiMock.get.mockResolvedValue(buildStats());
     sessionsApiMock.list.mockResolvedValue([]);
 
@@ -205,7 +324,7 @@ describe('StatsPanel', () => {
 
     expect((await screen.findByRole('status')).textContent).toBe(notice);
     expect(screen.getByText('Horas del periodo')).toBeTruthy();
-    expect(screen.getByText('Global')).toBeTruthy();
+    expect(screen.getByText('Días que alcanzaron su meta')).toBeTruthy();
   });
 
   it('no muestra aviso cuando notice es null', async () => {
@@ -257,5 +376,29 @@ describe('StatsPanel · periodo recordado', () => {
     });
 
     expect(window.localStorage.getItem('studytrack.period.stats.v1')).toBe('2w');
+  });
+
+  it('oculta la fecha en «Todos los registros» y la recupera al volver', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    const dateInput = await screen.findByLabelText('Fecha de referencia');
+    const previousDate = dateInput.value;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Todos los registros' }));
+
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Fecha de referencia')).toBeNull();
+    });
+    expect(window.localStorage.getItem('studytrack.period.stats.v1')).toBe('all');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Semana' }));
+
+    expect(await screen.findByLabelText('Fecha de referencia')).toHaveProperty(
+      'value',
+      previousDate,
+    );
   });
 });

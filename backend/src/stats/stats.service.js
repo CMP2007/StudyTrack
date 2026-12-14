@@ -3,8 +3,16 @@ import { ValidationError } from '../errors.js';
 import { sessionsRepository } from '../sessions/sessions.repository.js';
 import { settingsService } from '../settings/settings.service.js';
 import { themesRepository } from '../themes/themes.repository.js';
-import { addDays, enumerateDays, getRange, isValidPeriod, startOfWeek, todayString } from '../utils/date.js';
-import { GOAL_MINUTES, PERIODS } from 'domain-constants';
+import {
+  addDays,
+  enumerateDays,
+  getAllRange,
+  getRange,
+  isValidPeriod,
+  startOfWeek,
+  todayString,
+} from '../utils/date.js';
+import { GOAL_MINUTES, HEATMAP_PERIODS, PERIODS } from 'domain-constants';
 import {
   clampDateRange,
   compareDateStrings,
@@ -115,8 +123,10 @@ export const statsService = {
     if (period !== undefined && !isValidPeriod(period)) {
       throw new ValidationError(`Periodo inválido. Valores permitidos: ${PERIODS.join(', ')}.`);
     }
-    if (heatmap !== undefined && !isValidPeriod(heatmap)) {
-      throw new ValidationError(`Periodo del heatmap inválido. Valores permitidos: ${PERIODS.join(', ')}.`);
+    if (heatmap !== undefined && !HEATMAP_PERIODS.includes(heatmap)) {
+      throw new ValidationError(
+        `Periodo del heatmap inválido. Valores permitidos: ${HEATMAP_PERIODS.join(', ')}.`,
+      );
     }
 
     // Validación de fecha de referencia
@@ -142,8 +152,13 @@ export const statsService = {
     ]);
     const themeNames = buildThemeNames(sessions, themes);
 
+    const totalsByDate = sumByDate(sessions);
+    const sessionDates = [...totalsByDate.keys()];
+
     // Calcular periodRange y heatmapRange
-    const periodRange = getRange(periodKey, reference);
+    const periodRange = periodKey === 'all'
+      ? getAllRange(sessionDates, today)
+      : getRange(periodKey, reference);
     const heatmapRange = getRange(heatmapKey, heatmapReference);
 
     // Recortar periodRange y heatmapRange usando clampDateRange
@@ -153,9 +168,6 @@ export const statsService = {
     const periodSessions = sessions.filter(
       (session) => session.date >= periodClamped.from && session.date <= periodClamped.to,
     );
-
-    const totalsByDate = sumByDate(sessions);
-    const sessionDates = [...totalsByDate.keys()];
 
     // La racha necesita todos los días desde la primera clase hasta hoy para no
     // confundir un hueco con un día libre. El resto de fechas (referencia,
@@ -170,12 +182,23 @@ export const statsService = {
     const currentWeekDates = enumerateAllDays(weekStart, addDays(weekStart, 6));
     const heatmapDates = enumerateDays(heatmapClamped.from, heatmapClamped.to);
 
+    // Un periodo sin registros no define días libres. En el resto se evalúan
+    // todos los días del periodo hasta hoy para detectar fijos y sueltos.
+    const emptyAllPeriod = periodKey === 'all' && sessions.length === 0;
+    const restWindowEnd = compareDateStrings(periodClamped.to, today) <= 0
+      ? periodClamped.to
+      : today;
+    const periodDates = !emptyAllPeriod && compareDateStrings(periodClamped.from, restWindowEnd) <= 0
+      ? enumerateAllDays(periodClamped.from, restWindowEnd)
+      : [];
+
     const wanted = [
       ...new Set([
         ...historyDates,
         ...heatmapDates,
         ...currentWeekDates,
         ...sessionDates,
+        ...periodDates,
         reference,
       ]),
     ].sort(compareDateStrings);
@@ -202,6 +225,33 @@ export const statsService = {
       (sessionDate) => stateFor(sessionDate)?.goalMet,
     ).length;
 
+    const periodRestDates = periodDates.filter((date) => stateFor(date)?.restDay);
+    const periodRestDateSet = new Set(periodRestDates);
+    const totalDaysInPeriod = new Set([...periodTotals.keys(), ...periodRestDates]).size;
+    const restActiveWithoutGoal = periodRestDates.filter(
+      (date) => periodTotals.has(date) && !stateFor(date)?.goalMet,
+    ).length;
+    const computableDays = activeDaysInPeriod - restActiveWithoutGoal;
+    const periodMinutes = totalMinutes(periodSessions);
+    const averageActiveDayMinutes = activeDaysInPeriod > 0
+      ? Math.round(periodMinutes / activeDaysInPeriod)
+      : null;
+    const averageTotalDayMinutes = totalDaysInPeriod > 0
+      ? Math.round(periodMinutes / totalDaysInPeriod)
+      : null;
+    const compliancePercent = computableDays > 0
+      ? Math.round((goalDaysInPeriod / computableDays) * 100)
+      : 0;
+
+    const restSessions = periodSessions.filter((session) => periodRestDateSet.has(session.date));
+    const restPeriod = {
+      takenDays: periodRestDates.length,
+      activeDays: new Set(restSessions.map((session) => session.date)).size,
+      goalDays: periodRestDates.filter((date) => stateFor(date)?.goalMet).length,
+      totalMinutes: totalMinutes(restSessions),
+      topSubjects: groupBySubject(restSessions, themeNames).slice(0, 3),
+    };
+
     const longest = findLongest(periodSessions);
 
     const referenceState = stateFor(reference);
@@ -220,10 +270,14 @@ export const statsService = {
         to: periodClamped.to,
       },
       summary: {
-        totalMinutes: totalMinutes(periodSessions),
+        totalMinutes: periodMinutes,
         totalSessions: periodSessions.length,
         activeDays: activeDaysInPeriod,
         goalDays: goalDaysInPeriod,
+        totalDays: totalDaysInPeriod,
+        averageActiveDayMinutes,
+        averageTotalDayMinutes,
+        compliancePercent,
         longestClass: longest
           ? {
             id: longest.id,
@@ -243,6 +297,7 @@ export const statsService = {
         restDays,
         streak: streakMemo(streakStates, today),
       },
+      restPeriod,
       today: {
         date: reference,
         minutes: todayMinutes,

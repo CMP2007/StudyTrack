@@ -40,6 +40,10 @@ export function buildStats(overrides = {}) {
       totalSessions: 2,
       activeDays: 2,
       goalDays: 1,
+      totalDays: 3,
+      averageActiveDayMinutes: 120,
+      averageTotalDayMinutes: 80,
+      compliancePercent: 50,
       longestClass: {
         id: 'abc-123',
         themeId: 'theme-1',
@@ -56,6 +60,13 @@ export function buildStats(overrides = {}) {
       goalDays: 6,
       restDays: 0,
       streak: { current: 2, best: 5 },
+    },
+    restPeriod: {
+      takenDays: 0,
+      activeDays: 0,
+      goalDays: 0,
+      totalMinutes: 0,
+      topSubjects: [],
     },
     today: { date: '2026-10-15', minutes: 120, goalMinutes: 180, goalMet: false, restDay: false },
     heatmap: {

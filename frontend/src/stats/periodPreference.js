@@ -8,9 +8,9 @@ export const STORAGE_KEYS = {
 
 export const DEFAULT_PERIOD = 'week';
 
-/** Periodos que ofrece cada pestaña. Inicio no incluye el día suelto. */
+/** Periodos que ofrece cada pestaña. Inicio no incluye el día suelto ni el histórico. */
 const ALLOWED_PERIODS = {
-  home: PERIODS.filter((period) => period !== 'day'),
+  home: PERIODS.filter((period) => period !== 'day' && period !== 'all'),
   stats: PERIODS,
 };
 

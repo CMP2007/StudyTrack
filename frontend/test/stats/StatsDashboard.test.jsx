@@ -146,7 +146,7 @@ describe('StatsDashboard · rango del calendario', () => {
       '3 meses',
       '6 meses',
       'Últimos 12 meses',
-      'Año natural (ene–dic)',
+      'Año natural',
     ]);
 
     fireEvent.change(select, { target: { value: '2w' } });
@@ -296,5 +296,17 @@ describe('StatsDashboard · rango recordado', () => {
 
     const select = await screen.findByLabelText('Rango');
     expect(select.value).toBe('week');
+  });
+
+  it('no ofrece «Todos los registros» en el calendario', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+
+    renderDashboard();
+
+    const select = await screen.findByLabelText('Rango');
+    const labels = [...select.options].map((option) => option.textContent);
+
+    expect(labels).not.toContain('Todos los registros');
+    expect(labels).toContain('Año natural');
   });
 });

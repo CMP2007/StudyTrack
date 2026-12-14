@@ -5,9 +5,11 @@ import SessionList from '../sessions/SessionList.jsx';
 import { useSessions } from '../sessions/useSessions.js';
 import { todayString } from '../utils/date.js';
 import { formatMinutes } from '../utils/time.js';
+import AverageHoursCard from './AverageHoursCard.jsx';
 import LongestClassCard from './LongestClassCard.jsx';
 import PeriodFilter from './PeriodFilter.jsx';
 import { readStoredPeriod, saveStoredPeriod } from './periodPreference.js';
+import RestPeriodSection from './RestPeriodSection.jsx';
 import SubjectBreakdown from './SubjectBreakdown.jsx';
 import { useStats } from './useStats.js';
 
@@ -43,7 +45,12 @@ function StatsPanel({ onEdit, onDelete }) {
 
   return (
     <div className="panel">
-      <PeriodFilter period={filter.period} date={filter.date} onChange={handleFilterChange} />
+      <PeriodFilter
+        period={filter.period}
+        date={filter.date}
+        onChange={handleFilterChange}
+        showDate={filter.period !== 'all'}
+      />
 
       {error && <p className="error" role="alert">{error}</p>}
       {!error && !stats && (
@@ -64,28 +71,33 @@ function StatsPanel({ onEdit, onDelete }) {
               </p>
             </Card>
 
-            <Card title="Días meta del periodo" description="Días que alcanzaron su meta">
+            <AverageHoursCard
+              averageActiveDayMinutes={stats.summary.averageActiveDayMinutes}
+              averageTotalDayMinutes={stats.summary.averageTotalDayMinutes}
+              description={stats.period.label}
+            />
+
+            <Card title="Días que alcanzaron su meta">
               <div className="metric">
                 <span className="metric__value">{stats.summary.goalDays}</span>
                 <span className="metric__unit">días</span>
               </div>
+              <p className="goal-card__compliance">
+                <strong>{stats.summary.compliancePercent} %</strong> de cumplimiento
+              </p>
+              <p className="metric__hint">
+                🔥 Mejor racha: <strong>{stats.global.streak.best} días</strong>
+              </p>
             </Card>
 
             <LongestClassCard longest={stats.summary.longestClass} />
-
-            <Card title="Global" description="Histórico completo">
-              <div className="metric">
-                <span className="metric__value">{formatMinutes(stats.global.totalMinutes)}</span>
-              </div>
-              <p className="metric__hint">
-                {stats.global.goalDays} días con meta · mejor racha {stats.global.streak.best}
-              </p>
-            </Card>
           </div>
 
           <Card title="Horas por temática" description={stats.period.label}>
             <SubjectBreakdown subjects={stats.summary.subjects} />
           </Card>
+
+          <RestPeriodSection restPeriod={stats.restPeriod} />
 
           <Card title="Registros del periodo" description="Puedes editar o eliminar">
             <SessionList

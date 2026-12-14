@@ -14,7 +14,9 @@ import StreakCard from './StreakCard.jsx';
 import { useHeatmapWidth } from './useHeatmapWidth.js';
 import WeeklyHoursCard from './WeeklyHoursCard.jsx';
 
-const HEATMAP_OPTIONS = PERIOD_OPTIONS.filter((option) => option.key !== 'day');
+const HEATMAP_OPTIONS = PERIOD_OPTIONS.filter(
+  (option) => option.key !== 'day' && option.key !== 'all',
+);
 
 /** Pestaña Inicio: resumen y calendario. Al elegir un día, las tarjetas se enfocan en él. */
 function StatsDashboard() {

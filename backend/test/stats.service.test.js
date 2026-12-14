@@ -480,6 +480,268 @@ describe('statsService.getStats · meta y descansos por fecha', () => {
   });
 });
 
+describe('statsService.getStats · periodo «Todos los registros»', () => {
+  it('abarca de la primera a la última clase e ignora la fecha de referencia', async () => {
+    seed([
+      buildSession('2025-03-01', 100),
+      buildSession('2026-10-15', 200),
+    ]);
+
+    const stats = await statsService.getStats({ period: 'all', date: '2020-01-01' });
+
+    assert.equal(stats.period.key, 'all');
+    assert.equal(stats.period.label, 'Todos los registros');
+    assert.equal(stats.period.from, '2025-03-01');
+    assert.equal(stats.period.to, '2026-10-15');
+    assert.equal(stats.summary.totalSessions, 2);
+    assert.equal(stats.summary.totalMinutes, 300);
+  });
+
+  it('devuelve las horas históricas de cada temática', async () => {
+    seed([
+      buildSession('2025-03-01', 100, 'theme-2'),
+      buildSession('2026-10-15', 200, 'theme-1'),
+    ]);
+
+    const stats = await statsService.getStats({ period: 'all' });
+
+    assert.deepEqual(stats.summary.subjects, [
+      { themeId: 'theme-1', name: 'Matemáticas', minutes: 200, sessions: 1 },
+      { themeId: 'theme-2', name: 'Física', minutes: 100, sessions: 1 },
+    ]);
+  });
+
+  it('no trunca un historial que supera el máximo de días de una entrada', async () => {
+    seed([
+      buildSession('2010-01-01', 100, 'theme-2'),
+      buildSession('2026-12-01', 200, 'theme-1'),
+    ]);
+
+    const stats = await statsService.getStats({ period: 'all' });
+
+    assert.equal(stats.period.from, '2010-01-01');
+    assert.equal(stats.period.to, '2026-12-01');
+    assert.equal(stats.summary.totalSessions, 2);
+    assert.equal(stats.summary.totalMinutes, 300);
+    assert.equal(stats.notice, null);
+    assertStats(stats);
+  });
+
+  it('sin clases deja el periodo vacío y no inventa promedios ni días', async () => {
+    seed([]);
+
+    const stats = await statsService.getStats({ period: 'all', date: '2026-10-17' });
+
+    assert.equal(stats.period.from, todayString());
+    assert.equal(stats.period.to, todayString());
+    assert.equal(stats.summary.totalSessions, 0);
+    assert.equal(stats.summary.totalDays, 0);
+    assert.equal(stats.summary.averageActiveDayMinutes, null);
+    assert.equal(stats.summary.averageTotalDayMinutes, null);
+    assert.equal(stats.summary.compliancePercent, 0);
+    assert.deepEqual(stats.restPeriod, {
+      takenDays: 0,
+      activeDays: 0,
+      goalDays: 0,
+      totalMinutes: 0,
+      topSubjects: [],
+    });
+    assertStats(stats);
+  });
+
+  it('rechaza «Todos los registros» como periodo del calendario', async () => {
+    seed([]);
+
+    await assert.rejects(
+      () => statsService.getStats({ heatmap: 'all', heatmapDate: '2026-10-17' }),
+      (error) => {
+        assert.equal(error.status, 400);
+        assert.match(error.message, /Periodo del heatmap inválido/);
+        return true;
+      },
+    );
+  });
+});
+
+describe('statsService.getStats · promedios y cumplimiento del periodo', () => {
+  it('promedia por día activo y por día total sin duplicar activos libres', async () => {
+    seed(
+      [
+        buildSession('2026-10-12', 200),
+        buildSession('2026-10-13', 200),
+      ],
+      THEMES,
+      [buildVersion('2026-01-01', { quota: 1, fixedDays: [2] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'week', date: '2026-10-17' });
+
+    assert.equal(stats.summary.activeDays, 2);
+    assert.equal(stats.summary.totalDays, 3);
+    assert.equal(stats.summary.averageActiveDayMinutes, 200);
+    assert.equal(stats.summary.averageTotalDayMinutes, 133);
+    assertStats(stats);
+  });
+
+  it('cuenta una sola vez el día que es activo y libre', async () => {
+    seed(
+      [
+        buildSession('2026-10-12', 200),
+        buildSession('2026-10-14', 200),
+      ],
+      THEMES,
+      [buildVersion('2026-01-01', { quota: 1, fixedDays: [2] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'week', date: '2026-10-17' });
+
+    assert.equal(stats.summary.activeDays, 2);
+    assert.equal(stats.summary.totalDays, 2);
+    assert.equal(stats.summary.averageActiveDayMinutes, 200);
+    assert.equal(stats.summary.averageTotalDayMinutes, 200);
+  });
+
+  it('sin días activos deja el promedio activo vacío y el total a 0m', async () => {
+    seed(
+      [],
+      THEMES,
+      [buildVersion('2026-01-01', { quota: 1, fixedDays: [2] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'week', date: '2026-10-17' });
+
+    assert.equal(stats.summary.activeDays, 0);
+    assert.equal(stats.summary.totalDays, 1);
+    assert.equal(stats.summary.averageActiveDayMinutes, null);
+    assert.equal(stats.summary.averageTotalDayMinutes, 0);
+  });
+
+  it('sin días ni clases deja ambos promedios vacíos', async () => {
+    seed([]);
+
+    const stats = await statsService.getStats({ period: 'day', date: '2026-10-17' });
+
+    assert.equal(stats.summary.totalDays, 0);
+    assert.equal(stats.summary.averageActiveDayMinutes, null);
+    assert.equal(stats.summary.averageTotalDayMinutes, null);
+    assert.equal(stats.summary.compliancePercent, 0);
+  });
+
+  it('no penaliza un día libre con actividad que no alcanzó la meta', async () => {
+    seed(
+      [
+        buildSession('2026-10-12', 200),
+        buildSession('2026-10-13', 60),
+        buildSession('2026-10-14', 60),
+      ],
+      THEMES,
+      [buildVersion('2026-01-01', { quota: 1, fixedDays: [2] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'week', date: '2026-10-17' });
+
+    assert.equal(stats.summary.goalDays, 1);
+    assert.equal(stats.summary.compliancePercent, 50);
+  });
+
+  it('muestra 0 % cuando no hay días computables', async () => {
+    seed(
+      [buildSession('2026-10-14', 60)],
+      THEMES,
+      [buildVersion('2026-01-01', { quota: 1, fixedDays: [2] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'day', date: '2026-10-14' });
+
+    assert.equal(stats.summary.activeDays, 1);
+    assert.equal(stats.summary.goalDays, 0);
+    assert.equal(stats.summary.compliancePercent, 0);
+  });
+});
+
+describe('statsService.getStats · días libres del periodo', () => {
+  it('resume días tomados, actividad, meta, tiempo y top 3 de temáticas', async () => {
+    seed(
+      [
+        buildSession('2026-10-12', 30, 'theme-1'),
+        buildSession('2026-10-14', 100, 'theme-1'),
+        buildSession('2026-10-14', 50, 'theme-2'),
+        buildSession('2026-10-15', 200, 'theme-3'),
+      ],
+      [...THEMES, { id: 'theme-3', name: 'Química' }],
+      [buildVersion('2026-01-01', { quota: 2, fixedDays: [2, 3] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'week', date: '2026-10-17' });
+
+    assert.deepEqual(stats.restPeriod, {
+      takenDays: 2,
+      activeDays: 2,
+      goalDays: 1,
+      totalMinutes: 350,
+      topSubjects: [
+        { themeId: 'theme-3', name: 'Química', minutes: 200, sessions: 1 },
+        { themeId: 'theme-1', name: 'Matemáticas', minutes: 100, sessions: 1 },
+        { themeId: 'theme-2', name: 'Física', minutes: 50, sessions: 1 },
+      ],
+    });
+  });
+
+  it('devuelve ceros y lista vacía si los días libres no tienen actividad', async () => {
+    seed(
+      [buildSession('2026-10-12', 200)],
+      THEMES,
+      [buildVersion('2026-01-01', { quota: 1, fixedDays: [2] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'week', date: '2026-10-17' });
+
+    assert.equal(stats.restPeriod.takenDays, 1);
+    assert.equal(stats.restPeriod.activeDays, 0);
+    assert.equal(stats.restPeriod.goalDays, 0);
+    assert.equal(stats.restPeriod.totalMinutes, 0);
+    assert.deepEqual(stats.restPeriod.topSubjects, []);
+  });
+
+  it('no cuenta como tomado un día fijo futuro', async () => {
+    const hoy = todayString();
+    const futura = addDays(hoy, 7);
+    seed(
+      [],
+      THEMES,
+      [buildVersion(futura, { quota: 1, fixedDays: [weekdayIndex(futura)] })],
+    );
+
+    const stats = await statsService.getStats({
+      period: '2w',
+      date: futura,
+      heatmap: 'day',
+      heatmapDate: futura,
+    });
+
+    assert.equal(stats.restPeriod.takenDays, 0);
+  });
+
+  it('calcula la sección también con «Todos los registros»', async () => {
+    seed(
+      [
+        buildSession('2026-10-14', 200),
+        buildSession('2026-10-15', 200),
+      ],
+      THEMES,
+      [buildVersion('2026-10-01', { quota: 1, fixedDays: [2] })],
+    );
+
+    const stats = await statsService.getStats({ period: 'all', date: '2026-10-17' });
+
+    assert.equal(stats.restPeriod.takenDays, 1);
+    assert.equal(stats.restPeriod.activeDays, 1);
+    assert.equal(stats.restPeriod.goalDays, 1);
+    assert.equal(stats.restPeriod.totalMinutes, 200);
+    assert.equal(stats.summary.totalDays, 2);
+  });
+});
+
 // === Tests de validación y recorte de fechas (T4) ===
 describe('statsService.getStats · validación y recorte de fechas (T4)', () => {
   it('date inválido lanza ValidationError antes de findAll', async () => {

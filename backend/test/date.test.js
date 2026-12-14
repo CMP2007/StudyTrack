@@ -8,6 +8,7 @@ import {
   endOfWeek,
   enumerateDays,
   fromDateString,
+  getAllRange,
   getRange,
   isValidPeriod,
   startOfMonth,
@@ -162,7 +163,7 @@ describe('enumerateDays · rangos que cruzan el cambio de hora', () => {
 
 describe('isValidPeriod', () => {
   it('acepta los periodos soportados y rechaza el resto', () => {
-    for (const periodo of ['day', 'week', '2w', 'month', '3m', '6m', '12m', 'year']) {
+    for (const periodo of ['day', 'week', '2w', 'month', '3m', '6m', '12m', 'year', 'all']) {
       assert.equal(isValidPeriod(periodo), true, `${periodo} debería ser válido`);
     }
     assert.equal(isValidPeriod('foo'), false);
@@ -233,5 +234,28 @@ describe('getRange', () => {
 
   it('lanza error con un periodo desconocido', () => {
     assert.throws(() => getRange('foo', referencia), /Periodo no válido/);
+  });
+});
+
+describe('getAllRange', () => {
+  it('usa la primera y la última fecha de los registros', () => {
+    assert.deepEqual(
+      getAllRange(['2026-10-15', '2025-01-02', '2026-03-01']),
+      {
+        key: 'all',
+        label: 'Todos los registros',
+        from: '2025-01-02',
+        to: '2026-10-15',
+      },
+    );
+  });
+
+  it('sin registros usa la fecha de respaldo', () => {
+    assert.deepEqual(getAllRange([], '2026-12-13'), {
+      key: 'all',
+      label: 'Todos los registros',
+      from: '2026-12-13',
+      to: '2026-12-13',
+    });
   });
 });

@@ -141,6 +141,26 @@ export function getRange(period = 'week', reference) {
   }
 }
 
+/**
+ * Rango del periodo «Todos los registros»: de la primera a la última fecha.
+ * Sin fechas usa la fecha de respaldo para que el transporte siga siendo válido.
+ */
+export function getAllRange(dates = [], fallback = todayString()) {
+  if (!Array.isArray(dates) || dates.length === 0) {
+    return { key: 'all', label: 'Todos los registros', from: fallback, to: fallback };
+  }
+
+  let from = dates[0];
+  let to = dates[0];
+
+  for (const date of dates) {
+    if (compareDateStrings(date, from) < 0) from = date;
+    if (compareDateStrings(date, to) > 0) to = date;
+  }
+
+  return { key: 'all', label: 'Todos los registros', from, to };
+}
+
 /** Genera el id de una nueva sesión/clase. */
 export function createId() {
   return randomUUID();

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   HEALTH_WARNING_MINUTES,
+  HEATMAP_PERIODS,
   PERIODS,
   PERIOD_OPTIONS,
   REST_QUOTA_MAX,
@@ -33,11 +34,18 @@ describe('domain-constants · periodos', () => {
     assert.equal(twoWeeks?.label, '2 semanas');
   });
 
-  it('aclara las etiquetas de 12 meses y año natural', () => {
+  it('aclara las etiquetas de 12 meses, año natural y todos los registros', () => {
     const labels = Object.fromEntries(PERIOD_OPTIONS.map((option) => [option.key, option.label]));
 
     assert.equal(labels['12m'], 'Últimos 12 meses');
-    assert.equal(labels.year, 'Año natural (ene–dic)');
+    assert.equal(labels.year, 'Año natural');
+    assert.equal(labels.all, 'Todos los registros');
+    assert.equal(PERIODS.at(-1), 'all');
+  });
+
+  it('deja «Todos los registros» fuera del calendario de actividad', () => {
+    assert.equal(HEATMAP_PERIODS.includes('all'), false);
+    assert.equal(HEATMAP_PERIODS.includes('year'), true);
   });
 });
 

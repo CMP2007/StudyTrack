@@ -54,6 +54,16 @@ describe('periodPreference · lectura', () => {
     expect(readStoredPeriod('stats', storage)).toBe('day');
   });
 
+  it('no admite «Todos los registros» en Inicio, pero sí en Estadísticas', () => {
+    const storage = createStorage({
+      [STORAGE_KEYS.home]: 'all',
+      [STORAGE_KEYS.stats]: 'all',
+    });
+
+    expect(readStoredPeriod('home', storage)).toBe(DEFAULT_PERIOD);
+    expect(readStoredPeriod('stats', storage)).toBe('all');
+  });
+
   it('cae en semana si no hay almacén o si lanza al leer', () => {
     const broken = {
       getItem: () => {
@@ -85,6 +95,8 @@ describe('periodPreference · escritura', () => {
     const storage = createStorage();
 
     expect(saveStoredPeriod('home', 'day', storage)).toBe(false);
+    expect(saveStoredPeriod('home', 'all', storage)).toBe(false);
+    expect(saveStoredPeriod('stats', 'all', storage)).toBe(true);
     expect(saveStoredPeriod('stats', 'trimestre', storage)).toBe(false);
     expect(saveStoredPeriod('desconocida', 'month', storage)).toBe(false);
     expect(storage.getItem(STORAGE_KEYS.home)).toBe(null);

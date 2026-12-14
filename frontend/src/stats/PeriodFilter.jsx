@@ -2,7 +2,7 @@ import { PERIOD_OPTIONS } from 'domain-constants';
 
 export { PERIOD_OPTIONS };
 
-function PeriodFilter({ period, date, onChange, showPeriod = true }) {
+function PeriodFilter({ period, date, onChange, showPeriod = true, showDate = true }) {
   return (
     <div className={`period-filter${showPeriod ? '' : ' period-filter--end'}`}>
       {showPeriod && (
@@ -20,15 +20,17 @@ function PeriodFilter({ period, date, onChange, showPeriod = true }) {
           ))}
         </div>
       )}
-      <label className="field">
-        <span className="field__label">Fecha de referencia</span>
-        <input
-          className="control"
-          type="date"
-          value={date}
-          onChange={(event) => onChange({ period, date: event.target.value })}
-        />
-      </label>
+      {showDate && (
+        <label className="field">
+          <span className="field__label">Fecha de referencia</span>
+          <input
+            className="control"
+            type="date"
+            value={date}
+            onChange={(event) => onChange({ period, date: event.target.value })}
+          />
+        </label>
+      )}
     </div>
   );
 }
