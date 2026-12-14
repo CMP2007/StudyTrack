@@ -1,8 +1,11 @@
+import { useId } from 'react';
 import { PERIOD_OPTIONS } from 'domain-constants';
 
 export { PERIOD_OPTIONS };
 
 function PeriodFilter({ period, date, onChange, showPeriod = true, showDate = true }) {
+  const dateId = useId();
+
   return (
     <div className={`period-filter${showPeriod ? '' : ' period-filter--end'}`}>
       {showPeriod && (
@@ -21,9 +24,10 @@ function PeriodFilter({ period, date, onChange, showPeriod = true, showDate = tr
         </div>
       )}
       {showDate && (
-        <label className="field">
+        <label className="field" htmlFor={dateId}>
           <span className="field__label">Fecha de referencia</span>
           <input
+            id={dateId}
             className="control"
             type="date"
             value={date}
