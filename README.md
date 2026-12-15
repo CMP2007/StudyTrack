@@ -1,5 +1,7 @@
 # StudyTrack
 
+[![CI - Tests y Linter](https://github.com/CMP2007/EduTime/actions/workflows/tests.yml/badge.svg)](https://github.com/CMP2007/EduTime/actions/workflows/tests.yml)
+
 Aplicación para el **control de tus horas de estudio**.
 
 - **Frontend**: React 19 + Vite. Ver [`frontend/src/`](frontend/src/)
@@ -109,31 +111,31 @@ Aplicación para el **control de tus horas de estudio**.
 
 ### Temática
 
-| Campo | Tipo | Regla |
-|---|---|---|
-| `id` | string | UUID estable |
-| `name` | string | Obligatorio, 1–80, único sin distinguir mayúsculas ni tildes |
-| `sessionCount` | int | Solo en la API: número de clases asociadas |
+| Campo          | Tipo   | Regla                                                        |
+| -------------- | ------ | ------------------------------------------------------------ |
+| `id`           | string | UUID estable                                                 |
+| `name`         | string | Obligatorio, 1–80, único sin distinguir mayúsculas ni tildes |
+| `sessionCount` | int    | Solo en la API: número de clases asociadas                   |
 
 ### Clase
 
-| Campo | Tipo | Regla |
-|---|---|---|
-| `id` | string | UUID estable |
-| `themeId` | string | Obligatorio; debe existir en el catálogo |
-| `themeName` | string | Solo en la API: nombre actual de la temática |
-| `date` | string | `YYYY-MM-DD` real, 1990–9999 |
-| `durationMinutes` | int | 15 – 1439 (23:59) |
-| `notes` | string | Opcional, max 500 |
+| Campo             | Tipo   | Regla                                        |
+| ----------------- | ------ | -------------------------------------------- |
+| `id`              | string | UUID estable                                 |
+| `themeId`         | string | Obligatorio; debe existir en el catálogo     |
+| `themeName`       | string | Solo en la API: nombre actual de la temática |
+| `date`            | string | `YYYY-MM-DD` real, 1990–9999                 |
+| `durationMinutes` | int    | 15 – 1439 (23:59)                            |
+| `notes`           | string | Opcional, max 500                            |
 
 ### Configuración diaria
 
-| Campo | Tipo | Regla |
-|---|---|---|
-| `goalMinutes` | int | 15 – 1439; por defecto 180 |
-| `quota` | int | 0 – 6 días libres por semana |
-| `fixedDays` | int[] | Días fijos (lunes = 0), sin repetir y sin superar `quota` |
-| `effectiveDate` | string | Solo en el archivo: fecha desde la que aplica la versión |
+| Campo           | Tipo   | Regla                                                     |
+| --------------- | ------ | --------------------------------------------------------- |
+| `goalMinutes`   | int    | 15 – 1439; por defecto 180                                |
+| `quota`         | int    | 0 – 6 días libres por semana                              |
+| `fixedDays`     | int[]  | Días fijos (lunes = 0), sin repetir y sin superar `quota` |
+| `effectiveDate` | string | Solo en el archivo: fecha desde la que aplica la versión  |
 
 ## API (resumen)
 
@@ -252,15 +254,15 @@ npm run dev
 
 ## Scripts
 
-| Comando | Acción |
-|---------|--------|
-| `npm run dev` | Frontend + backend a la vez |
-| `npm run frontend` | Solo frontend |
-| `npm run backend` | Solo backend |
-| `npm run build` | Build de producción del frontend |
-| `npm test` | Tests de backend, frontend y contrato |
+| Comando            | Acción                                                             |
+| ------------------ | ------------------------------------------------------------------ |
+| `npm run dev`      | Frontend + backend a la vez                                        |
+| `npm run frontend` | Solo frontend                                                      |
+| `npm run backend`  | Solo backend                                                       |
+| `npm run build`    | Build de producción del frontend                                   |
+| `npm test`         | Tests de backend, frontend y contrato                              |
 | `npm run test:e2e` | Suite E2E en Chromium (requiere `npx playwright install chromium`) |
-| `npm run lint` | ESLint sobre todo el monorepo |
+| `npm run lint`     | ESLint sobre todo el monorepo                                      |
 
 ### Pruebas de extremo a extremo
 
