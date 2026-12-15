@@ -131,6 +131,10 @@ test('mantiene el layout estable y la tarjeta compacta en escritorio, tableta y 
   await startLiveTimer(page, { themeName: 'Historia' });
 
   const card = page.getByRole('region', { name: 'Cronómetro de clase en vivo' });
+  // «Reducir movimiento» debe dejar la tarjeta sin animación: una duración
+  // acortada aún pinta el fotograma inicial y desplaza la y al medir.
+  expect(await card.evaluate((element) => getComputedStyle(element).animationName)).toBe('none');
+
   const afterStart = await measureLayout(page);
   expectSameLayout(afterStart, before);
 

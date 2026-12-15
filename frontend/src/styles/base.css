@@ -130,14 +130,15 @@ body {
   }
 }
 
-/* Respeta la preferencia de sistema "reducir movimiento" */
+/* Respeta la preferencia de sistema "reducir movimiento". Se eliminan las
+   animaciones y transiciones por completo: acortarlas a 0.01 ms aún pinta el
+   fotograma inicial (transformaciones incluidas) y provoca un salto visible. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
