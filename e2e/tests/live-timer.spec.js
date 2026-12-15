@@ -117,7 +117,7 @@ function expectSameLayout(actual, expected) {
   }
 }
 
-test('mantiene el layout estable y la tarjeta compacta a 900 px y 375 px', async ({ page }) => {
+test('mantiene el layout estable y la tarjeta compacta en escritorio, tableta y móvil', async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 800 });
   // Sin animación la tarjeta se mide en su posición final, sin transformaciones.
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -175,17 +175,61 @@ test('mantiene el layout estable y la tarjeta compacta a 900 px y 375 px', async
   expect(Math.abs(scrolled.x - collapsed.x)).toBeLessThanOrEqual(1);
   await page.evaluate(() => window.scrollTo(0, 0));
 
+  // Fila compacta (760–799 px): pestañas y botones a su tamaño natural,
+  // juntos y sin el hueco que dejaba la columna de acciones del cronómetro.
+  await page.setViewportSize({ width: 760, height: 800 });
+  await expect.poll(async () => (await card.boundingBox()).width).toBeGreaterThan(600);
+  const tablet = await card.boundingBox();
+  const app = await page.locator('.app').boundingBox();
+  const brand = await page.locator('.app__brand').boundingBox();
+  const actions = await page.locator('.app__actions').boundingBox();
+  const tabletTabs = await page.getByRole('tablist').boundingBox();
+  const tabletNewClass = await page.getByRole('button', { name: '+ Nueva clase' }).boundingBox();
+  expect(Math.abs(actions.y - brand.y)).toBeLessThanOrEqual(1);
+  expect(tabletTabs.width).toBeLessThan(340);
+  expect(tabletNewClass.width).toBeLessThan(300);
+  expect(actions.width).toBeLessThan(400);
+  expect(Math.abs(tabletTabs.x - app.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(actions.x + actions.width - (app.x + app.width))).toBeLessThanOrEqual(1);
+  const tabsToActionsGap = actions.x - (tabletTabs.x + tabletTabs.width);
+  expect(tabsToActionsGap).toBeGreaterThanOrEqual(16);
+  expect(tablet.y + tablet.height).toBeGreaterThan(780);
+  expect(tablet.y + tablet.height).toBeLessThanOrEqual(790);
+  await page.evaluate(() => window.scrollTo(0, 400));
+  const tabletWhileScrolling = await card.boundingBox();
+  expect(Math.abs(tabletWhileScrolling.y - tablet.y)).toBeLessThanOrEqual(1);
+  await page.evaluate(() => window.scrollTo(0, 0));
+
+  // A 759 px o menos, pestañas y botones pasan juntos a ancho completo.
+  await page.setViewportSize({ width: 700, height: 800 });
+  await expect.poll(async () => (await card.boundingBox()).width).toBeLessThan(700);
+  const narrowApp = await page.locator('.app').boundingBox();
+  const narrowBrand = await page.locator('.app__brand').boundingBox();
+  const narrowActions = await page.locator('.app__actions').boundingBox();
+  const narrowTabs = await page.getByRole('tablist').boundingBox();
+  const narrowNewClass = await page.getByRole('button', { name: '+ Nueva clase' }).boundingBox();
+  expect(Math.abs(narrowTabs.width - narrowApp.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(narrowNewClass.width - narrowApp.width)).toBeLessThanOrEqual(1);
+  expect(narrowActions.y).toBeGreaterThan(narrowBrand.y + narrowBrand.height);
+
+  // Móvil: la tarjeta ocupa el ancho completo justo bajo los botones, en el
+  // flujo, y empuja el contenido en vez de flotar sobre él.
   await page.setViewportSize({ width: 375, height: 800 });
-  // Espera a que la media query móvil sustituya el ancho de escritorio.
+  // Espera a que la media query móvil sustituya el ancho de tableta.
   await expect.poll(async () => (await card.boundingBox()).width).toBeLessThan(360);
   const mobile = await card.boundingBox();
   const tabs = await page.getByRole('tablist').boundingBox();
+  const newClass = await page.getByRole('button', { name: '+ Nueva clase' }).boundingBox();
+  const mobileHeader = await page.locator('.app__header').boundingBox();
+  const content = await page.locator('.app__content').boundingBox();
 
   expect(mobile.width).toBeGreaterThan(340);
   expect(mobile.width).toBeLessThan(360);
   expect(mobile.y).toBeGreaterThan(tabs.y + tabs.height);
-  expect(mobile.y + mobile.height).toBeGreaterThan(780);
-  expect(mobile.y + mobile.height).toBeLessThanOrEqual(790);
+  expect(mobile.y).toBeGreaterThan(newClass.y + newClass.height);
+  expect(mobile.y - (mobileHeader.y + mobileHeader.height)).toBeGreaterThanOrEqual(9);
+  expect(mobile.y - (mobileHeader.y + mobileHeader.height)).toBeLessThanOrEqual(11);
+  expect(content.y).toBeGreaterThan(mobile.y + mobile.height);
 
   const horizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,

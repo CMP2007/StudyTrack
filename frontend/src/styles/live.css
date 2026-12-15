@@ -18,8 +18,8 @@
 
 .live-start-anchor {
   flex: 1;
-  width: 100%;
   min-height: var(--button-min-height);
+  visibility: hidden;
 }
 
 .live-timer {
@@ -170,30 +170,29 @@
   display: none;
 }
 
-@media (max-width: 560px) {
-  .app__actions-main {
-    width: 100%;
-  }
+/* Ventanas estrechas y tabletas: la tarjeta deja el hueco del botón y pasa a
+   ser una barra fija al pie del viewport. */
+@media (max-width: 799px) {
+  .app__actions-main { min-height: 0; }
 
-  /* Reserva espacio para que el panel fijo no tape el final del contenido. */
-  .app--live-timer {
-    padding-bottom: 160px;
-  }
+  /* Reserva espacio para que la barra fija no tape el final del contenido. */
+  .app--live-timer { padding-bottom: 180px; }
 
   .live-timer {
-    top: auto;
-    right: 12px;
-    bottom: 12px;
-    left: 12px;
-    width: auto;
-    padding: 10px 12px;
+    position: fixed; top: auto; right: 12px; bottom: 12px; left: 12px; width: auto;
+  }
+}
+@media (max-width: 759px) { .live-start-anchor { display: none; } }
+
+/* Teléfono: la tarjeta ocupa el ancho completo justo debajo de los botones,
+   dentro del flujo, y empuja el contenido en vez de flotar sobre él. */
+@media (max-width: 600px) {
+  .app--live-timer { padding-bottom: 0; }
+
+  .live-timer {
+    position: static; right: auto; bottom: auto; left: auto; width: 100%; padding: 10px 12px; margin-top: 10px;
   }
 
-  .live-timer__toggle {
-    max-width: 55%;
-  }
-
-  .live-timer__clock {
-    font-size: 1.35rem;
-  }
+  .live-timer__toggle { max-width: 55%; }
+  .live-timer__clock { font-size: 1.35rem; }
 }

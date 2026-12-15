@@ -29,14 +29,26 @@
   color: var(--primary-dark);
 }
 
-@media (max-width: 560px) {
+/* Entre 760 y 799 px las pestañas se compactan un poco para compartir fila
+   con los botones; a 759 px o menos ambos pasan a ancho completo. */
+@media (max-width: 799px) {
+  .tabs__tab {
+    padding: 10px 12px;
+  }
+}
+
+@media (max-width: 759px) {
   .tabs {
     width: 100%;
-    flex-wrap: wrap;
   }
 
   .tabs__tab {
     flex: 1;
-    padding: 10px 12px;
+  }
+}
+
+@media (max-width: 600px) {
+  .tabs {
+    flex-wrap: wrap;
   }
 }

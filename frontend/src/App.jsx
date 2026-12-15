@@ -159,9 +159,19 @@ function App() {
                 Registrar clase en vivo
               </button>
             ) : (
-              // Hueco invisible con el tamaño del botón: la tarjeta se coloca
-              // sobre él sin que la cabecera cambie de altura (RF-31).
-              <span ref={liveAnchorRef} className="live-start-anchor" aria-hidden="true" />
+              // Copia invisible del botón: reserva su ancho y altura para que
+              // la tarjeta se coloque encima sin que la cabecera cambie de
+              // tamaño (RF-31). No es enfocable ni se anuncia.
+              <button
+                ref={liveAnchorRef}
+                type="button"
+                className="button button--ghost live-start live-start-anchor"
+                aria-hidden="true"
+                tabIndex={-1}
+                disabled
+              >
+                Registrar clase en vivo
+              </button>
             )}
           </div>
         </div>

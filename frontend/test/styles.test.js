@@ -526,16 +526,63 @@ describe('cronómetro en vivo (spec 011)', () => {
     expect(imports.indexOf('live.css')).toBeLessThan(imports.indexOf('utilities.css'));
   });
 
-  it('apila la cabecera y la tarjeta a 375 px sin perder el panel', () => {
+  it('compacta la cabecera en tabletas y estira pestañas y botones a la vez', () => {
     const base = cssSource('base.css');
+    const tabs = cssSource('tabs.css');
     const live = cssSource('live.css');
-    const baseMedia = base.slice(base.indexOf('@media (max-width: 560px)'));
-    const liveMedia = live.slice(live.indexOf('@media (max-width: 560px)'));
+    const baseStacked = base.slice(
+      base.indexOf('@media (max-width: 799px)'),
+      base.indexOf('@media (min-width: 760px) and (max-width: 799px)'),
+    );
+    const baseRow = base.slice(
+      base.indexOf('@media (min-width: 760px) and (max-width: 799px)'),
+      base.indexOf('@media (max-width: 759px)'),
+    );
+    const basePhone = base.slice(base.indexOf('@media (max-width: 759px)'));
+    const tabsCompact = tabs.slice(
+      tabs.indexOf('@media (max-width: 799px)'),
+      tabs.indexOf('@media (max-width: 759px)'),
+    );
+    const tabsPhone = tabs.slice(
+      tabs.indexOf('@media (max-width: 759px)'),
+      tabs.indexOf('@media (max-width: 600px)'),
+    );
+    const tabletMedia = live.slice(
+      live.indexOf('@media (max-width: 799px)'),
+      live.indexOf('@media (max-width: 759px)'),
+    );
+    const narrowMedia = live.slice(
+      live.indexOf('@media (max-width: 759px)'),
+      live.indexOf('@media (max-width: 600px)'),
+    );
+    const phoneMedia = live.slice(live.indexOf('@media (max-width: 600px)'));
 
-    expect(ruleBody(baseMedia, '.app__header')).toContain('flex-direction: column');
-    expect(ruleBody(baseMedia, '.app__actions')).toContain('flex-direction: column');
-    expect(ruleBody(liveMedia, '.live-timer')).toContain('bottom');
-    expect(ruleBody(liveMedia, '.live-timer')).toContain('left');
-    expect(ruleBody(liveMedia, '.app--live-timer')).toContain('padding-bottom');
+    // Tablet: por defecto la cabecera se apila y las acciones conservan su
+    // tamaño; entre 760 y 799 px comparten una fila compacta.
+    expect(ruleBody(baseStacked, '.app__header')).toContain('flex-direction: column');
+    expect(ruleBody(baseStacked, '.app__actions')).toContain('justify-content: flex-end');
+    expect(ruleBody(baseStacked, '.app__actions-main')).toContain('width: auto');
+    expect(ruleBody(baseRow, '.app__header')).toContain('flex-direction: row');
+    expect(ruleBody(baseRow, '.app__header')).not.toContain('justify-content: center');
+    expect(ruleBody(baseRow, '.app__brand')).toContain('width: auto');
+    expect(ruleBody(baseRow, '.app__actions')).toContain('width: auto');
+    expect(ruleBody(tabsCompact, '.tabs__tab')).toContain('padding: 10px 12px');
+    // A 759 px o menos, pestañas y botones pasan juntos a ancho completo.
+    expect(ruleBody(basePhone, '.app__actions')).toContain('flex-direction: column');
+    expect(ruleBody(basePhone, '.app__actions-main')).toContain('width: 100%');
+    expect(ruleBody(tabsPhone, '.tabs')).toContain('width: 100%');
+    expect(ruleBody(tabsPhone, '.tabs__tab')).toContain('flex: 1');
+    // La copia invisible del botón reserva su ancho en escritorio y en la fila
+    // compacta; solo desaparece cuando la cabecera se apila.
+    expect(ruleBody(live, '.live-start-anchor')).toContain('visibility: hidden');
+    expect(ruleBody(tabletMedia, '.live-start-anchor')).not.toContain('display: none');
+    expect(ruleBody(narrowMedia, '.live-start-anchor')).toContain('display: none');
+    // Tarjeta: barra fija en tabletas y en el flujo a 600 px o menos.
+    expect(ruleBody(tabletMedia, '.live-timer')).toContain('position: fixed');
+    expect(ruleBody(tabletMedia, '.live-timer')).toContain('bottom');
+    expect(ruleBody(tabletMedia, '.app--live-timer')).toContain('padding-bottom');
+    expect(ruleBody(phoneMedia, '.live-timer')).toContain('position: static');
+    expect(ruleBody(phoneMedia, '.live-timer')).toContain('width: 100%');
+    expect(ruleBody(phoneMedia, '.app--live-timer')).toContain('padding-bottom: 0');
   });
 });

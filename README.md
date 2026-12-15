@@ -72,11 +72,20 @@ Aplicación para el **control de tus horas de estudio**.
 - Mientras hay un cronómetro activo solo puede haber uno; el botón de inicio desaparece y no se
   guarda ninguna clase hasta confirmar el formulario final. La temática, la fecha (la del inicio,
   aunque la clase cruce la medianoche) y la nota son editables; la duración no.
-- La tarjeta es un **panel flotante apaisado**: en escritorio ocupa el mismo hueco que el botón de
-  inicio (borde superior y derecho alineados), pero fuera del flujo y anclada a esa posición del
-  documento, así que se desplaza con la página al hacer scroll en vez de acompañar al usuario;
-  en móvil se muestra abajo a todo lo ancho. Usa una **sombra propia más suave** que la de los
-  modales. Su aparición, expansión y cierre no mueven la cabecera, las pestañas ni el contenido.
+- La tarjeta es un **panel flotante apaisado**: en escritorio (desde 800 px) ocupa el mismo hueco
+  que el botón de inicio (borde superior y derecho alineados), pero fuera del flujo y anclada a esa
+  posición del documento, así que se desplaza con la página al hacer scroll en vez de acompañar al
+  usuario. En ventanas estrechas (601–799 px) pasa a una barra fija al pie del viewport, a todo lo
+  ancho, que acompaña al scroll. En móvil (600 px o menos) se coloca justo debajo de los botones de
+  la cabecera, dentro del flujo, ocupando todo el ancho y empujando el contenido. Entre 760 y
+  799 px la cabecera mantiene una fila compacta, con las pestañas a la izquierda algo más
+  estrechas y los botones a su tamaño natural a la derecha; a 759 px o menos la cabecera se apila
+  y pestañas y botones pasan juntos a ancho completo. Usa una **sombra
+  propia más suave** que la de los modales. Su aparición, expansión y cierre no mueven la cabecera,
+  las pestañas ni el contenido en escritorio (≥ 800 px) ni en la fila compacta (760–799 px), donde
+  el hueco del botón de inicio conserva su tamaño; en la cabecera apilada (≤ 759 px) el botón de
+  inicio desaparece y la tarjeta se coloca como barra fija al pie (601–759 px) o en el flujo bajo
+  los botones (≤ 600 px).
   Contraída muestra el estado a la izquierda y el tema con el reloj a la derecha; al expandirse
   conserva esa distribución y añade los botones en una fila al pie.
 - Se expande y contrae al pulsar cualquier zona de la tarjeta salvo sus controles, y se recoge sola

@@ -72,7 +72,10 @@ body {
   flex-wrap: wrap;
 }
 
-@media (max-width: 560px) {
+/* Por debajo de 800 px pestañas y botones se reorganizan. Entre 760 y 799 px
+   comparten una fila compacta y centrada; a 759 px o menos la cabecera se
+   apila y ambos pasan juntos a ancho completo. */
+@media (max-width: 799px) {
   .app__header {
     flex-direction: column;
     align-items: stretch;
@@ -84,8 +87,46 @@ body {
 
   .app__actions {
     width: 100%;
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+
+  .app__actions > .button {
+    flex: 0 0 auto;
+  }
+
+  .app__actions-main {
+    width: auto;
+    min-width: 0;
+  }
+}
+
+@media (min-width: 760px) and (max-width: 799px) {
+  .app__header {
+    flex-direction: row;
+  }
+
+  .app__brand {
+    width: auto;
+  }
+
+  .app__actions {
+    width: auto;
+    justify-content: flex-start;
+  }
+}
+
+/* Teléfono y ventanas estrechas: pestañas y botones pasan a ancho completo. */
+@media (max-width: 759px) {
+  .app__actions {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .app__actions-main {
+    width: 100%;
   }
 }
 
