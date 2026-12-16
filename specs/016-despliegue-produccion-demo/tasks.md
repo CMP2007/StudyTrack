@@ -1,0 +1,120 @@
+# Tasks 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
+
+> Spec: specs/016-despliegue-produccion-demo/spec.md · Plan: specs/016-despliegue-produccion-demo/plan.md
+> Estado: en curso
+
+Cada tarea es un cambio pequeño y verificable. El campo «Test» indica qué prueba debe existir
+antes de dar la tarea por hecha; si el test no falla sin el cambio (rojo), la tarea no está
+terminada. La mutación por reversión se comprueba en la verificación de cierre.
+
+## T0 — Proteger los datos locales actuales
+
+- [x] Copiar `backend/data` a una ubicación segura antes de tocar código.
+- [x] Decidir la carpeta canónica de datos locales y, si se pasa de WSL a Windows, copiar allí los JSON existentes. (Confirmada: `%LOCALAPPDATA%\StudyTrack\data`; la copia a Windows se hará al pasar al equipo local.)
+- [x] Comprobar que `git ls-files backend/data` sigue vacío.
+- Test: comprobación manual; la app local abre con los datos copiados.
+- Hecho cuando: existe una copia de seguridad y la carpeta de datos local está fuera del control de ramas.
+
+## T1 — Enmendar la constitución para el demo público
+
+- [x] Actualizar el principio de datos y secretos: datos sintéticos y efímeros en un demo público, sin datos personales, con aprobación del mantenedor y límite de escritura.
+- [x] Subir la versión a 1.3.1, actualizar la fecha de la última enmienda y la línea «Sin CI» para reflejar la CI existente.
+- [x] Alinear la verificación del principio con el demo (sin datos personales, límite de escritura y reinicio).
+- Test: revisión manual del mantenedor; no hay test automatizado de documentación.
+- Hecho cuando: la constitución refleja la excepción y el mantenedor la aprueba. (Hecho el 2026-12-15.)
+
+## T2 — Servir la interfaz construida desde la aplicación
+
+- [x] Convertir `app.js` en fábrica `createApp({ frontendDistDir, demo })` y conservar el export por defecto.
+- [x] Añadir el módulo de estáticos: `express.static`, fallback a `index.html` para GET/HEAD que no sean `/api` y 503 si falta el build. Las rutas con extensión de asset que no existen responden 404.
+- [x] Montar el estático después de las rutas de la API y antes del 404 JSON.
+- Test: `backend/test/app.static.test.js` con un directorio temporal (raíz, asset existente, asset inexistente 404, ruta desconocida, `/api` 404 y build ausente).
+- Hecho cuando: `npm test` pasa y los tests nuevos fallan si se quita el estático o el fallback. (Hecho el 2026-12-15; rojo comprobado quitando el montaje estático.)
+
+## T3 — Arranque de producción, test de humo y build en CI
+
+- [x] Extraer `startServer` a `backend/src/startup/startServer.js` (crear app, validar y escuchar) y dejar `server.js` como punto de entrada.
+- [x] Añadir el script raíz `start` que ejecuta el backend.
+- [x] Crear la app desde `startServer` con la configuración y el directorio de build.
+- [x] Crear `backend/test/startup/startServer.test.js` con directorio estático temporal, almacén temporal y puerto 0; comprobar `/api/health`, `/` y el cierre del servidor.
+- [x] Añadir `npm run build` al job `test` de `.github/workflows/tests.yml`.
+- [x] Comprobar `npm run build` + `npm start` en local y que `/api/health` y la interfaz responden en el mismo puerto.
+- Test: `backend/test/startup/startServer.test.js` (rojo → verde) y comprobación manual de `build` + `start`; la CI verde con el nuevo paso de build.
+- Hecho cuando: el test de humo pasa, la CI ejecuta lint, tests, build y E2E, y `npm run build && npm start` sirve la app en `http://127.0.0.1:3001` sin romper `npm run dev`. (Hecho el 2026-12-16; prueba manual en el puerto 3002 porque el 3001 lo ocupaba el backend de desarrollo, que siguió respondiendo.)
+
+## T4 — Semilla relativa y con días libres
+
+- [x] Añadir `today` inyectable a `buildSeed` y ampliar las entradas para cubrir todos los periodos con pocos registros y un total de 15 a 20 clases.
+- [x] Añadir la versión de configuración inicial con cupo y día fijo, y una clase en el domingo más reciente.
+- [x] Escribir la configuración de la semilla solo si no hay ninguna guardada, antes de temáticas y clases.
+- [x] Simular `settingsRepository` (`findAll` y `upsert`) en `seed.service.test.js` y `app.test.js` para no tocar el archivo real.
+- Test: `backend/test/seed/seed.test.js` (periodos, fechas pasadas, enero/cambio de año/bisiesto, domingo, configuración válida y total entre 15 y 20 clases) y `seed.service.test.js` (orden configuración → temáticas → clases, configuración nueva y existente, fallo de configuración sin clases y reintento).
+- Hecho cuando: los tests pasan, el fallo de configuración no deja clases y `git status backend/data` queda limpio tras la suite. (Hecho el 2026-12-16; 17 clases, `buildSeed(entries, { today })` devuelve `{ themes, sessions, settings }`; tests en rojo antes de implementar y `backend/data` idéntico a la copia.)
+
+## T5 — Semilla automática del demo
+
+- [x] Añadir `demo` a `getServerConfig` desde `STUDYTRACK_DEMO` (solo `true` o `1`).
+- [x] Añadir `applyIfEmpty()` a `seedService`, reutilizando `apply()`.
+- [x] Crear `seedDemoData` con log de resultado y captura de errores; con `demo: false` no debe llamar a `applyIfEmpty()`.
+- [x] Ejecutar validación → semilla demo → escuchar en `startServer`.
+- [x] Comprobar que `applyIfEmpty()` solo lo llama `seedDemoData`; `POST /api/seed` sigue usando `apply()` manual.
+- [x] Ampliar el test de humo de `startServer` para comprobar la siembra automática (activo sin clases, activo con clases, inactivo y fallo).
+- Test: `backend/test/serverConfig.test.js`, `backend/test/startup/seedDemoData.test.js` y `backend/test/startup/startServer.test.js` (activo sin clases, activo con clases, inactivo, `demo: false` sin llamada a `applyIfEmpty()` y error).
+- Hecho cuando: los tests pasan y la semilla no se ejecuta sin la bandera ni sobrescribe datos existentes. (Hecho el 2026-12-16; `applyIfEmpty()` solo se invoca desde `seedDemoData`; tests en rojo antes de implementar.)
+
+## T6 — Límite de escrituras del demo
+
+- [x] Crear el middleware en memoria con ventana de 5 minutos y 60 escrituras por IP real; usar `req.ip`, no leer `X-Forwarded-For` directamente.
+- [x] Responder 429 con `Retry-After` y mensaje en español; no contar lecturas.
+- [x] Montarlo solo con `demo` activo.
+- [x] Configurar `trust proxy` a `1` solo con `demo` activo; en desarrollo y local debe quedar `false`.
+- [x] Purgar entradas caducadas para acotar la memoria.
+- Test: `backend/test/demo/demoRateLimit.test.js` (60 permitidas, 61 rechazada, caducidad de ventana, solo escrituras y purga; sin demo, `X-Forwarded-For` no cambia la IP; con demo, sí) y `backend/test/demo/demoTrustProxy.test.js` (`false` sin demo, `1` con demo).
+- Hecho cuando: los tests pasan, una escritura rechazada no modifica datos y no se confía en cabeceras falsas fuera del demo. (Hecho el 2026-12-16; tests en rojo antes de implementar y `backend/data` sin cambios.)
+
+## T7 — Configuración de Render
+
+- [x] Crear `render.yaml` con servicio web Node, plan free, build, start, health check y variables `HOST` y `STUDYTRACK_DEMO`.
+- [x] Añadir `.node-version` con la versión local.
+- [x] Documentar en README el despliegue, el arranque en frío, el almacenamiento efímero y la pérdida de datos en reinicio, redeploy y spin-down.
+- [x] Documentar que `fileStore.writeData()` escribe con temporal + `rename` y que los `.tmp` huérfanos no se leen al arrancar.
+- Test: lista manual del despliegue (desplegar desde `main`, `/api/health`, URL poblada, escritura permitida, reinicio/redeploy/spin-down que borra los JSON y semilla que repuebla); no hay test automatizado de la plataforma.
+- Hecho cuando: Render despliega desde `main`, `/api/health` responde, la URL abre poblada y la documentación deja claro que los datos son efímeros. (Archivos y documentación listos el 2026-12-16; pendiente de commit/push y despliegue manual en Render para completar la lista manual.)
+
+## T8 — Lanzador local de Windows
+
+- [x] Crear `start.ps1` con puerto preferido `27431` y reserva `27432–27435`, lectura y validación del estado (`pid`, `port`, `startedAt`), comprobación de salud (cuerpo `status`/`app`), detección de puerto ocupado, versión mínima de Node, build, log, espera y apertura del navegador.
+- [x] Guardar PID, puerto y hora de inicio en `%LOCALAPPDATA%\StudyTrack\state.json` y reutilizarlos si StudyTrack sigue respondiendo.
+- [x] Fijar `STUDYTRACK_DATA_DIR` a una carpeta estable fuera del repositorio y `STUDYTRACK_DEMO=false`.
+- [x] Crear `stop.ps1` que, antes de detener, compruebe que el PID existe, que es `node.exe`, que su línea de comandos contiene `backend\src\server.js`, que coincide la hora de inicio, que el puerto le pertenece y que la salud es de StudyTrack; si no coincide, no mata y limpia el estado caducado.
+- [x] Hacer que `start.ps1` escriba siempre `%LOCALAPPDATA%\StudyTrack\studytrack.log` y que los `.vbs` muestren un aviso visible si el arranque falla.
+- [x] Crear los envoltorios `.vbs` y el README local con requisitos, accesos directos, datos, puertos, estado, logs y problemas.
+- Test: lista manual en Windows (arrancar, reabrir, detener, Node ausente o antiguo, puerto preferido libre, puerto preferido ocupado por otro servicio, StudyTrack en puerto de reserva, estado caducado, PID reutilizado por otro proceso, todos los puertos ocupados, fallo visible en log y ruta con espacios).
+- Hecho cuando: el acceso directo abre la app sin terminal ni WSL, usa los datos locales, resuelve un choque de puerto, no mata un PID ajeno y la parada libera el puerto y limpia el estado. (Scripts y README listos el 2026-12-16; pendiente la lista manual en Windows, que no se puede ejecutar en este entorno Linux.)
+
+## T9 — Documentación y verificación manual
+
+- [x] Actualizar README con demo, modo producción, Render, limitaciones, uso local, datos locales, semilla, almacenamiento efímero, escritura atómica y puertos del lanzador.
+- [x] Actualizar AGENTS con comandos, estructura y variable de demo.
+- [x] Actualizar la regla de siembra en README y AGENTS: solo automáticamente al arrancar con `STUDYTRACK_DEMO` activo y sin clases; en desarrollo y en local nunca de forma automática, y `POST /api/seed` sigue siendo manual.
+- [ ] Ejecutar la verificación manual completa: `dev`, `build` + `start`, demo en Render y lanzador en Windows. (Verificado en local el 2026-12-16: `dev`, `build` + `start` sin demo y demo con almacén temporal; pendientes Render y Windows.)
+- Test: la lista manual de RF-12 a RF-17 y RF-23 a RF-24, y la comprobación de RF-18.
+- Hecho cuando: la documentación coincide con el comportamiento y todas las comprobaciones pasan. (Documentación actualizada el 2026-12-16; pendiente cerrar la verificación manual en Render y Windows.)
+
+## T10 — Cierre
+
+- [x] Ejecutar `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e`. (Hecho el 2026-12-16: 681 frontend + 324 backend + 115 paquetes, lint y build en verde; E2E 35/35.)
+- [ ] Comprobar que la CI en `main` pasa con lint, tests, build y E2E. (Pendiente de commit/push y ejecución en GitHub Actions.)
+- [x] Hacer mutación por reversión de las reglas automatizadas nuevas (estático, fallback, 503 sin build, arranque, propagación de demo, bandera demo, semilla, periodos, días libres, total 15–20, orden de escritura, configuración no sobrescrita, `applyIfEmpty`, captura de fallo, límite, ventana, lecturas, purga, `trust proxy` y montaje del limitador). (Hecho el 2026-12-16: 23 mutaciones detectadas; la propagación de demo en `startServer` destapó un hueco y se cubrió con un test de integración.)
+- [ ] Hacer mutación por reversión de PID y log del lanzador local de Windows. (No verificable en este entorno Linux sin PowerShell/Windows; queda junto a la lista manual de T8.)
+- [x] Comprobar que `git ls-files backend/data` está vacío y que ningún test escribe en los datos locales. (Hecho el 2026-12-16; `backend/data/*.json` conserva `mtime` y `e2e/.data` no queda como residuo.)
+- [x] Actualizar `MEMORY.md` y, si aplica, `DEUDA_TECNICA.md`. (Hecho el 2026-12-16; `DEUDA_TECNICA.md` no cambia porque no hay deuda nueva que registrar.)
+- [ ] Marcar la spec como implementada y las tareas como completadas. (Pendiente de cerrar la verificación manual en Render y Windows, la CI en `main` y el commit/push; la redacción de RF-5 se corrigió el 2026-12-16.)
+- Test: matriz RF → test completa y mutaciones detectadas.
+- Hecho cuando: todo está en verde y la verificación de cierre no tiene bloqueantes.
+
+## Orden y dependencias
+
+T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10.
+
+T0 protege los datos antes de tocar código. T1 está hecho. T2 es la base de T3 y T7. T3 crea `startServer` y su test de humo; T5 lo amplía con la siembra demo. T4 define la semilla que usa T5; T5 y T6 deben estar antes de T7 para que el demo arranque poblado y limitado. T8 depende de T2 y T3. T9 y T10 cierran el conjunto.

@@ -288,6 +288,8 @@ describe('app · datos de ejemplo (RF-36, RF-39)', () => {
   it('POST /api/seed responde 204 y carga la semilla si no hay clases', async () => {
     mock.method(sessionsRepository, 'findAll', async () => []);
     mock.method(themesRepository, 'findAll', async () => []);
+    mock.method(settingsRepository, 'findAll', async () => []);
+    mock.method(settingsRepository, 'upsert', async (version) => version);
     mock.method(themesRepository, 'insertMany', async (themes) => themes);
     mock.method(sessionsRepository, 'insertMany', async (sessions) => sessions);
 
@@ -303,6 +305,8 @@ describe('app · datos de ejemplo (RF-36, RF-39)', () => {
     mock.method(themesRepository, 'findAll', async () => [
       { id: 'theme-1', name: 'Matemáticas' },
     ]);
+    mock.method(settingsRepository, 'findAll', async () => []);
+    mock.method(settingsRepository, 'upsert', async (version) => version);
 
     const response = await fetch(`${baseUrl}/api/seed`, { method: 'POST' });
 

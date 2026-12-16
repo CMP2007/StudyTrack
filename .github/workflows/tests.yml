@@ -37,6 +37,9 @@ jobs:
       - name: Ejecutar Tests (unitarios / integración / contrato)
         run: npm test
 
+      - name: Construir el frontend
+        run: npm run build
+
   e2e:
     # Playwright 1.58.2 solo soporta Ubuntu 20.04, 22.04 y 24.04; con
     # `ubuntu-latest` (26.04) falla al instalar las dependencias del navegador.

@@ -3,9 +3,11 @@ import { describe, it } from 'node:test';
 
 import { DURATION_MAX, DURATION_MIN, NOTES_MAX, THEME_NAME_MAX } from 'domain-constants';
 import { isValidDateString } from 'domain-dates';
+import { validateSettingsVersions } from 'domain-settings';
 import { normalizeThemeName } from 'domain-themes';
 
 import { buildSeed } from '../../src/seed/seed.js';
+import { addDays, fromDateString, getAllRange, getRange } from '../../src/utils/date.js';
 
 describe('buildSeed · validez de la semilla (B4-5)', () => {
   it('genera temáticas y clases que cumplen las reglas de dominio', () => {
@@ -66,5 +68,61 @@ describe('buildSeed · validez de la semilla (B4-5)', () => {
       () => buildSeed([{ daysAgo: 0, theme: 'JavaScript', hours: 0, minutes: 5, notes: '' }]),
       { name: 'ValidationError', message: 'La clase debe durar al menos 15 minutos.' },
     );
+  });
+});
+
+const FIXED_DATES = ['2026-01-15', '2026-12-31', '2024-02-29', '2026-06-07'];
+
+describe('buildSeed · semilla relativa y por periodos', () => {
+  it('genera entre 15 y 20 clases con fechas no futuras', () => {
+    for (const today of FIXED_DATES) {
+      const { sessions } = buildSeed(undefined, { today });
+
+      assert.ok(sessions.length >= 15, `${today}: ${sessions.length} clases`);
+      assert.ok(sessions.length <= 20, `${today}: ${sessions.length} clases`);
+      for (const session of sessions) {
+        assert.ok(session.date <= today, `${today}: fecha futura ${session.date}`);
+      }
+    }
+  });
+
+  it('reparte las clases en todos los periodos de estadísticas y del calendario', () => {
+    for (const today of FIXED_DATES) {
+      const { sessions } = buildSeed(undefined, { today });
+      const dates = sessions.map((session) => session.date);
+
+      for (const period of ['day', 'week', '2w', 'month', '3m', '6m', '12m', 'year']) {
+        const { from, to } = getRange(period, today);
+        assert.ok(
+          dates.some((date) => date >= from && date <= to),
+          `${today}: sin clases en el periodo ${period}`,
+        );
+      }
+
+      const allRange = getAllRange(dates, today);
+      assert.ok(dates.some((date) => date >= allRange.from && date <= allRange.to));
+      assert.ok(
+        dates.some((date) => date < addDays(today, -365)),
+        `${today}: falta una clase de más de un año`,
+      );
+    }
+  });
+
+  it('incluye una configuración inicial válida con días libres y una clase en domingo', () => {
+    for (const today of FIXED_DATES) {
+      const { sessions, settings } = buildSeed(undefined, { today });
+
+      assert.deepEqual(validateSettingsVersions([settings]), []);
+      assert.equal(settings.goalMinutes, 180);
+      assert.equal(settings.quota, 2);
+      assert.deepEqual(settings.fixedDays, [6]);
+      assert.ok(
+        sessions.some((session) => fromDateString(session.date).getDay() === 0),
+        `${today}: sin clase en domingo`,
+      );
+
+      const oldestDate = sessions.map((session) => session.date).sort()[0];
+      assert.equal(settings.effectiveDate, oldestDate);
+    }
   });
 });

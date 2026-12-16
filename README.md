@@ -6,7 +6,9 @@ Aplicación para el **control de tus horas de estudio**.
 
 - **Frontend**: React 19 + Vite. Ver [`frontend/src/`](frontend/src/)
 - **Backend**: Node.js + Express 5. Ver [`backend/src/`](backend/src/)
-- **Persistencia**: archivos JSON (`backend/data/sessions.json` y `backend/data/themes.json`), ignorados por git.
+- **Persistencia**: archivos JSON (`backend/data/sessions.json`, `backend/data/themes.json` y
+  `backend/data/settings.json`), ignorados por git. El demo público usa almacenamiento efímero
+  (ver «Modo producción y demo pública»).
 - **Documentación oficial**: este archivo (`README.md`) es la fuente de verdad de funcionalidades, reglas y estructura; [`AGENTS.md`](./AGENTS.md) es la guía operativa para agentes (convenciones, capas, flujo SDD).
 
 ## Funcionalidades
@@ -35,7 +37,8 @@ Aplicación para el **control de tus horas de estudio**.
   la fecha de referencia no se guardan en la URL ni se recuerdan; el periodo elegido en Inicio y
   Estadísticas se recuerda en el navegador (localStorage).
 - **Datos de ejemplo**: si la aplicación está vacía, se ofrece cargarlos; no se escriben hasta que el
-  usuario los acepta y nunca se mezclan con clases existentes.
+  usuario los acepta y nunca se mezclan con clases existentes. En el modo demo público se cargan
+  automáticamente al arrancar sin clases (ver «Datos de ejemplo»).
 - **Accesibilidad y móvil**: los controles tienen un anillo de foco visible solo al navegar con
   teclado (los campos, selects y áreas de texto lo muestran siempre); en la nota reducida el lector
   de pantalla anuncia solo el texto visible; y ninguna vista ni diálogo genera scroll horizontal a
@@ -227,15 +230,86 @@ referencie una temática inexistente hace fallar la respuesta con un error expl�
 
 ## Ejecutar
 
+### Desarrollo
+
 ```bash
 npm install
 npm run dev
 ```
 
 - Frontend: http://localhost:5173
-- Backend: http://localhost:3001
+- Backend: http://localhost:3001 (`127.0.0.1` por defecto; `HOST=0.0.0.0` lo expone).
 - `STUDYTRACK_DATA_DIR`: cambia el directorio de datos del backend (por defecto `backend/data`).
   La suite E2E lo usa para aislar el almacén en `e2e/.data`; en uso normal no hace falta definirlo.
+- En desarrollo `STUDYTRACK_DEMO` no se define (o queda en `false`): no hay siembra automática. El
+  modo demo solo se activa con `STUDYTRACK_DEMO=true` o `1` y está pensado para el despliegue
+  público (ver abajo).
+
+### Modo producción y demo pública
+
+`npm run build && npm start` sirve la interfaz construida y la API desde el mismo origen y puerto
+(`http://127.0.0.1:3001` por defecto; `PORT`, `HOST`, `STUDYTRACK_DEMO` y `STUDYTRACK_DATA_DIR`
+se pueden sobrescribir por entorno). La interfaz se considera disponible si existe
+`frontend/dist/index.html`:
+
+- Las rutas de navegación sin extensión (`/`, `/historial`, `/estadisticas`…) entregan la interfaz.
+- Si la interfaz no está construida, esas rutas responden `503` con un mensaje que pide ejecutar
+  `npm run build`, mientras la API sigue operativa.
+- Los recursos estáticos inexistentes (con extensión) y las rutas desconocidas de la API responden
+  `404`; la API conserva sus errores JSON y nunca entrega la interfaz.
+
+`STUDYTRACK_DEMO=true` (o `1`) activa el modo demo público: al arrancar, después de validar los
+datos guardados y antes de aceptar peticiones, carga la semilla si no hay clases; confía en un
+único proxy (`trust proxy = 1`) y limita las escrituras de la API a 60 cada 5 minutos por IP real
+del visitante (`429` con `Retry-After`). Sin la variable (o con cualquier otro valor) no se siembra
+automáticamente, `trust proxy` queda desactivado y no hay límite de escrituras.
+
+El despliegue público usa Render (plan free) con el Blueprint [`render.yaml`](render.yaml):
+despliega desde `main`, construye con `npm ci --include=dev && npm run build`, arranca con
+`npm start`, comprueba la salud en `/api/health` y fija `HOST=0.0.0.0` y `STUDYTRACK_DEMO=true`.
+La versión de Node se fija en [`.node-version`](.node-version) (22.22.2).
+
+- **Arranque en frío:** el plan free duerme el servicio tras un periodo de inactividad y puede
+  tardar hasta un minuto en despertar en la siguiente visita.
+- **Almacenamiento efímero:** Render free borra el sistema de archivos en cada reinicio, redeploy o
+  spin-down, así que se pierden los JSON de `backend/data/` (incluidos los cambios de los
+  visitantes). En el siguiente arranque, el modo demo detecta que no hay clases y vuelve a cargar
+  automáticamente los datos de ejemplo sintéticos antes de aceptar peticiones; si ya hay clases, no
+  modifica ni duplica datos.
+- **Escritura atómica:** `fileStore.writeData()` escribe primero un archivo temporal único y lo
+  renombra sobre el JSON final, de modo que un corte a mitad de escritura no deja el archivo
+  original a medias. Los `.tmp` huérfanos no se leen al arrancar.
+- **Limitaciones del demo:** es una demo pública de escritura compartida, sin cuentas ni sesiones
+  de usuario; cualquier visitante puede crear, editar y borrar datos. No hay persistencia real ni
+  copias de seguridad: los datos se pierden al reiniciar, redesplegar o dormir la instancia. Varios
+  visitantes que editan a la vez siguen la regla de «última escritura gana». Usa solo datos
+  sintéticos: no introduzcas datos personales. El límite de escrituras es por IP real y se reinicia
+  con la instancia.
+
+### Uso local en Windows (sin entorno de desarrollo)
+
+El lanzador nativo está en [`scripts/local/`](scripts/local/README.md) (PowerShell + VBScript, sin
+dependencias ni WSL):
+
+- Crea accesos directos a `scripts/local/studytrack.vbs` (inicio) y `scripts/local/stop.vbs`
+  (detener). El inicio oculto arranca el servidor y abre el navegador; la detención verifica antes
+  que el proceso sea StudyTrack, lo cierra y libera el puerto.
+- Requiere Node.js 22.12.0 o superior en el `PATH` y haber instalado dependencias y construido la
+  interfaz al menos una vez (`npm ci` y `npm run build` en la raíz). El lanzador no reconstruye
+  automáticamente tras cambiar el código: hay que repetir `npm run build` y reiniciar.
+- Puertos locales en orden: **27431** preferido y **27432–27435** de reserva. Si StudyTrack ya
+  está en marcha en uno de ellos, solo abre el navegador; si el preferido está ocupado por otro
+  servicio, prueba los siguientes; si todos están ocupados, avisa sin abrir el navegador.
+- Datos locales en **`%LOCALAPPDATA%\StudyTrack\data`** (fijado con `STUDYTRACK_DATA_DIR`), fuera
+  del repositorio para que sobrevivan a cambios de rama y a `git pull`. El lanzador fuerza
+  `HOST=127.0.0.1` y `STUDYTRACK_DEMO=false`: nunca siembra automáticamente en local. Si vienes de
+  WSL, copia a mano los JSON de `backend/data/` a esa carpeta antes de usar el acceso directo.
+- `%LOCALAPPDATA%\StudyTrack\` guarda también `state.json` (PID, puerto y hora de inicio),
+  `studytrack.log` y las salidas del servidor. Los `.vbs` muestran un aviso visible si el arranque
+  o la detención fallan. Si se usa un puerto de reserva, el `localStorage` del navegador (cronómetro
+  y periodo recordado) empieza vacío en ese origen; los datos de la aplicación se conservan.
+- Detalles de instalación, problemas frecuentes y comprobaciones en
+  [`scripts/local/README.md`](scripts/local/README.md).
 
 > **Actualización desde una versión anterior:** los datos de `backend/data/` son de muestra y
 > no se migran. Borra esa carpeta antes de arrancar esta versión. Si queda una clase con el
@@ -244,11 +318,20 @@ npm run dev
 
 ### Datos de ejemplo
 
-- Al arrancar no se crea ningún dato. Si no hay clases, la aplicación pregunta si cargar datos de
-  ejemplo; solo se escriben si el usuario los acepta (`POST /api/seed`).
+- En desarrollo y en uso local nunca se siembra automáticamente. Si no hay clases, la aplicación
+  pregunta si cargar datos de ejemplo; solo se escriben si el usuario los acepta (`POST /api/seed`).
+- En modo demo (`STUDYTRACK_DEMO=true` o `1`) y sin clases, la semilla se carga automáticamente al
+  arrancar, antes de aceptar peticiones. Si la carga falla, se registra el error y la aplicación
+  sigue sirviendo sin datos de ejemplo. Si ya hay clases, no modifica ni duplica datos.
+- La semilla son 15–20 clases (17 en la actual) con fechas relativas al día de carga, sin fechas
+  futuras, repartidas por todos los periodos de estadísticas y del calendario, una configuración
+  inicial con días libres y una clase en un domingo. Escribe primero la configuración (solo si no
+  existe), después las temáticas y al final las clases; si ya hay configuración guardada la
+  conserva. Un fallo de escritura no deja clases sin configuración y el siguiente arranque
+  reintenta la siembra.
 - Rechazar, cerrar el diálogo o pulsar Escape no escribe nada y se vuelve a preguntar en la
   siguiente carga mientras no exista ninguna clase.
-- Si ya hay clases, el diálogo no aparece y la API rechaza la carga con `409`.
+- Si ya hay clases, el diálogo no aparece y la API rechaza la carga manual con `409`.
 - Al aceptar se reutilizan las temáticas existentes cuyo nombre coincide (sin distinguir
   mayúsculas ni tildes) y solo se crean las que faltan.
 
@@ -260,6 +343,7 @@ npm run dev
 | `npm run frontend` | Solo frontend                                                      |
 | `npm run backend`  | Solo backend                                                       |
 | `npm run build`    | Build de producción del frontend                                   |
+| `npm start`        | Sirve el frontend construido y la API en el mismo origen           |
 | `npm test`         | Tests de backend, frontend y contrato                              |
 | `npm run test:e2e` | Suite E2E en Chromium (requiere `npx playwright install chromium`) |
 | `npm run lint`     | ESLint sobre todo el monorepo                                      |

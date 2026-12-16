@@ -1,21 +1,9 @@
-import app from './app.js';
 import { getServerConfig } from './serverConfig.js';
-import { validateStoredData } from './startup/validateStoredData.js';
+import { startServer } from './startup/startServer.js';
 
-const { port, host } = getServerConfig();
+const config = getServerConfig();
 
-async function start() {
-  try {
-    await validateStoredData();
-  } catch (error) {
-    console.error(`[startup] ${error.message}`);
-    process.exitCode = 1;
-    return;
-  }
-
-  app.listen(port, host, () => {
-    console.log(`Backend escuchando en http://${host}:${port}`);
-  });
-}
-
-start();
+startServer({ config }).catch((error) => {
+  console.error(`[startup] ${error.message}`);
+  process.exitCode = 1;
+});

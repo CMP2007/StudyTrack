@@ -42,12 +42,14 @@ npm run dev          # frontend (5173) y backend (3001) juntos
 npm run frontend     # solo frontend (vite)
 npm run backend      # solo backend (node --watch src/server.js)
 npm run build        # build de producción del frontend (vite build)
+npm start            # sirve frontend/dist y /api en el mismo origen (backend)
 npm test             # tests de backend, frontend y contrato
 npm run test:e2e     # suite E2E en Chromium (requiere navegador instalado)
 npm run lint         # ESLint sobre todo el monorepo
 ```
 
 - Frontend: http://localhost:5173 · Backend: http://localhost:3001 (`127.0.0.1` por defecto; `HOST=0.0.0.0` lo expone).
+- Modo producción/demo: `npm run build && npm start` sirve `frontend/dist` y `/api` en el mismo origen (`PORT` y `HOST` opcionales). `STUDYTRACK_DEMO=true` o `1` activa la siembra automática sin clases, el límite de escrituras y `trust proxy = 1`; ausente o `false` los desactiva. `STUDYTRACK_DATA_DIR` cambia el directorio de datos.
 - Tests: backend con `node --test` (`backend/test/`), frontend con Vitest + jsdom (`frontend/test/`), contrato y paquetes de dominio con `node --test` (`packages/domain-contracts`, `packages/domain-settings`…) y E2E con Playwright + Chromium (`e2e/`). Convención: `*.test.js` / `*.test.jsx`.
 - E2E: comando separado de `npm test`; usa `e2e/.data` y `STUDYTRACK_DATA_DIR` para no tocar `backend/data`. Antes de la primera ejecución: `npx playwright install chromium`.
 - Linter: ESLint (flat config en `eslint.config.js`).
@@ -63,6 +65,9 @@ docs/constitution.md           # principios innegociables
 specs/
   _templates/                  # plantillas de spec, plan y tareas
   <NNN>-<slug>/                # spec.md (qué), plan.md (cómo), tasks.md (pasos)
+.node-version                  # versión de Node fijada para Render
+render.yaml                    # Blueprint de Render (servicio web Node free)
+scripts/local/                 # lanzador local de Windows (start.ps1, stop.ps1, .vbs y README)
 e2e/                           # suite de extremo a extremo (Playwright + Chromium)
   playwright.config.js         # puertos 3101/5174, webServer, navegador
   startBackend.js              # limpia e2e/.data antes de importar el backend
@@ -78,11 +83,16 @@ packages/
 backend/src/
   server.js, serverConfig.js, app.js, errors.js
   storage/fileStore.js         # lectura/escritura atómica de los JSON
-  startup/validateStoredData.js  # valida los datos guardados antes de servir
+  startup/
+    validateStoredData.js      # valida los datos guardados antes de servir
+    seedDemoData.js            # siembra automática del demo con log y captura de errores
+    startServer.js             # validar → siembra demo → crear app → escuchar
+  static/frontendAssets.js     # sirve frontend/dist, fallback a index.html y 503 sin build
+  demo/demoRateLimit.js        # límite de 60 escrituras/5 min por IP en modo demo
   middleware/requestLogger.js  # logging de peticiones
   sessions/                    # repository (datos), validation (campos), service (reglas), routes (HTTP)
   themes/                      # repository, validation, service (reasignación), routes
-  seed/                        # datos de ejemplo bajo demanda (POST /api/seed)
+  seed/                        # semilla manual (POST /api/seed) y applyIfEmpty() del demo
   settings/                    # repository, service y routes de /api/settings
   stats/                       # racha, periodos, temáticas, heatmap (/api/stats)
   utils/date.js                # utilidades de fecha y periodos
@@ -110,7 +120,7 @@ frontend/src/
 
 ### Modelo, reglas y API (fuente oficial: [`README.md`](README.md))
 
-Reglas de negocio, modelo (`Theme`, `Session` con `themeId`/`themeName` y `Settings`) y endpoints (`/api/sessions`, `/api/themes`, `/api/settings`, `/api/seed`, `/api/stats`) se mantienen en `README.md`. Esta guía conserva lo operativo: capas, convenciones y flujo SDD.
+Reglas de negocio, modelo (`Theme`, `Session` con `themeId`/`themeName` y `Settings`) y endpoints (`/api/health`, `/api/sessions`, `/api/themes`, `/api/settings`, `/api/seed`, `/api/stats`) se mantienen en `README.md`. Esta guía conserva lo operativo: capas, convenciones y flujo SDD.
 
 ## Convenciones de código
 
@@ -126,7 +136,9 @@ Reglas de negocio, modelo (`Theme`, `Session` con `themeId`/`themeName` y `Setti
 - **Temáticas**: `packages/domain-themes` es la fuente única para normalizar (`normalizeThemeName`), comparar duplicados (`isSameThemeName`) y ordenar (`compareThemeNames`). Se conserva el nombre visible; la comparación ignora extremos, mayúsculas y tildes.
 - **Fechas**: `packages/domain-dates` es la fuente única para validar (`isValidDateString`), comparar por tupla (`compareDateStrings`) y recortar rangos derivados (`clampDateRange`). Las entradas de usuario se validan, nunca se recortan; solo los rangos del sistema se recortan a 1990-01-01–9999-12-31 y, si cambian, la API lo comunica en `notice`.
 - **Configuración diaria**: `packages/domain-settings` es la fuente única de la meta, el cupo de días libres, las vigencias por fecha, el consumo de sueltos y la racha. `settings.json` es un array de versiones `{ effectiveDate, goalMinutes, quota, fixedDays }`; `GET /api/settings` devuelve la vigente hoy y `PUT` guarda o sustituye la del día local. Al arrancar solo se valida la estructura; los rangos se validan al leer y provocan `422`, de modo que la UI puede corregirlos desde Inicio. Las estadísticas calculan la meta y el descanso de cada fecha en una misma pasada; la mejor racha no se persiste.
-- **Arranque**: `backend/src/startup/validateStoredData.js` valida los datos guardados antes de servir (clase con `themeId` existente, sin `title` antiguo y estructura de las versiones de `settings.json`). Un dato incoherente falla con mensaje explícito y no sobrescribe nada. Los datos de ejemplo solo se escriben con `POST /api/seed`, nunca al arrancar. El directorio de datos se puede sobrescribir con `STUDYTRACK_DATA_DIR` (por defecto `backend/data`); la suite E2E lo usa para aislar `e2e/.data`.
+- **Arranque y demo**: `backend/src/startup/validateStoredData.js` valida los datos guardados antes de servir (clase con `themeId` existente, sin `title` antiguo y estructura de las versiones de `settings.json`); un dato incoherente falla con mensaje explícito y no sobrescribe nada. Después, `backend/src/startup/startServer.js` ejecuta `seedDemoData`: solo con `STUDYTRACK_DEMO=true` o `1` y sin clases llama a `seedService.applyIfEmpty()` (que reutiliza `apply()`); registra el resultado, captura fallos sin tumbar el arranque y no siembra sin la bandera. En desarrollo y en el lanzador local la bandera está ausente o en `false`, y `POST /api/seed` sigue siendo la carga manual. `STUDYTRACK_DATA_DIR` sobrescribe el directorio de datos (por defecto `backend/data`; E2E `e2e/.data`; lanzador Windows `%LOCALAPPDATA%\StudyTrack\data`).
+- **Producción y estático**: `backend/src/static/frontendAssets.js` sirve `frontend/dist`; los recursos inexistentes con extensión y las rutas desconocidas de la API responden `404`, las rutas de navegación sin extensión entregan `index.html` y, si falta el build, responden `503` manteniendo la API operativa. `createApp({ demo })` solo con demo fija `trust proxy` a `1` y monta `backend/src/demo/demoRateLimit.js` (ventana en memoria de 5 minutos, 60 escrituras por `req.ip` y `429` con `Retry-After`); sin demo `trust proxy` es `false` y no hay limitador.
+- **Lanzador local de Windows**: `scripts/local/` usa PowerShell + VBScript sin dependencias; `start.ps1` (puertos `27431–27435`, estado y log en `%LOCALAPPDATA%\StudyTrack\`, `STUDYTRACK_DEMO=false`) y `stop.ps1` verifican proceso, línea de comandos, hora de inicio, puerto y salud antes de detener. Detalles en `scripts/local/README.md`.
 - **Estilo**: punto y coma, comillas simples, 2 espacios, funciones flecha, sin clases (excepción: `ErrorBoundary` por `componentDidCatch`).
 - El frontend usa `/api` relativo (sin `VITE_API_URL`); el proxy de Vite lo reenvía al backend, configurable con `VITE_PROXY_TARGET` en el entorno o en el `.env` de la raíz (el proceso tiene prioridad; por defecto `http://localhost:3001`).
 - El backend no usa CORS ni emite `Access-Control-Allow-Origin`; escucha en `127.0.0.1` y solo se expone con `HOST` explícito.
@@ -144,7 +156,7 @@ Aplican los principios de [`docs/constitution.md`](docs/constitution.md); si hay
 2. **Capas**: `repository` / `service` / `routes` en backend; `*.api.js` / `use*.js` / componente en frontend (principio 3).
 3. **Un archivo, una responsabilidad**: no mezclar funcionalidades ni roles (principio 3).
 4. **Validación**: valida toda entrada del usuario en el backend antes de usarla.
-5. **Persistencia**: datos en `backend/data/*.json` (ignorados por git), nunca solo en memoria; IDs estables; escritura atómica y fallo ante JSON corrupto o incoherente (principio 5).
+5. **Persistencia**: datos en `backend/data/*.json` (ignorados por git), nunca solo en memoria; IDs estables; escritura atómica y fallo ante JSON corrupto o incoherente (principio 5). En el demo público el almacenamiento es efímero y solo contiene datos sintéticos.
 6. **Documentación**: al añadir funcionalidad, actualiza `README.md`; `AGENTS.md` solo si cambian estructura, convenciones o comandos; `MEMORY.md` si aporta valor.
 7. **Spec**: funcionalidad o cambio de comportamiento → `/feature` desde `specs/_templates/`, con spec aprobada antes de codificar. Bugs, docs y refactors sin cambio observable no requieren spec (principio 2). `/task` no salta el gate; un requisito nuevo va por `/change` o `/feature`.
 8. **Puerta de calidad**: `npm test` y `npm run lint` en verde antes de terminar (principio 4).
