@@ -83,7 +83,13 @@ describe('fileStore.readData', () => {
 
     await assert.rejects(
       () => readData(dataFile),
-      new RegExp(`no contiene un array JSON: ${dataFile}`),
+      (error) => {
+        assert.equal(
+          error.message,
+          `El archivo de datos no contiene un array JSON: ${dataFile}`,
+        );
+        return true;
+      },
     );
   });
 
