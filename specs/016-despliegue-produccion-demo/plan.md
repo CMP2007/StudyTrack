@@ -1,7 +1,7 @@
 # Plan 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
 
 > Spec: specs/016-despliegue-produccion-demo/spec.md
-> Estado: aprobado (2026-12-15)
+> Estado: aprobado (2026-12-17)
 
 ## Contexto técnico
 
@@ -24,8 +24,8 @@
 
 ## Enfoque
 
-1. **Enmendar la constitución** (principio de datos y secretos) para permitir un demo público con datos sintéticos, efímeros y con límite de escritura, manteniendo la prohibición de datos personales y secretos fuera del equipo. Aprobada el 2026-12-15 (versión 1.3.1).
-2. **Convertir la app en fábrica**: `createApp({ frontendDistDir, demo })` y mantener el export por defecto para los tests existentes. Así se puede inyectar un directorio temporal en los tests sin depender de `frontend/dist`. `trust proxy` se configura dentro de la fábrica solo con `demo` activo (ver punto 7).
+1. **Enmendar la constitución** (principio de datos y secretos) para permitir un demo público con datos sintéticos y efímeros, manteniendo la prohibición de datos personales y secretos fuera del equipo. Aprobada el 2026-12-15 (versión 1.3.1); el límite de escritura se retiró el 2026-12-17 (versión 1.4.0).
+2. **Convertir la app en fábrica**: `createApp({ frontendDistDir })` y mantener el export por defecto para los tests existentes. Así se puede inyectar un directorio temporal en los tests sin depender de `frontend/dist`.
 3. **Servir la interfaz construida** desde el mismo proceso, después de las rutas de la API y antes del 404:
    - `express.static(distDir)` para `/assets` y `/`.
    - Fallback para peticiones GET/HEAD de navegación (sin extensión de archivo) que no empiecen por `/api`: entrega `index.html`; una ruta de asset inexistente responde 404.
@@ -53,10 +53,7 @@
    - `applyIfEmpty()` tiene un único llamador: `seedDemoData()`. No se usa desde rutas, `POST /api/seed` (que sigue llamando a `apply()`), desarrollo ni lanzador local.
    - `startServer` ejecuta la validación, después la semilla demo y solo entonces abre el puerto. `server.js` solo invoca `startServer` con la configuración real.
    - Tests: `seedDemoData({ demo: false })` no llama a `applyIfEmpty()`; `startServer` con `demo: false` y almacén vacío no escribe nada; con `demo: true` y almacén vacío sí; con clases existentes no.
-7. **Límite de escrituras del demo**: middleware en memoria, sin dependencias, que cuenta altas, ediciones y borrados por IP real en una ventana de 5 minutos (60 máximo). Responde `429` con `Retry-After` y un mensaje en español. Solo se monta con `demo` activo.
-   - `trust proxy` se fija a `1` solo dentro de la rama demo (`createApp({ demo: true })`); en desarrollo y en local queda desactivado. No se usa `true`, que confiaría en todos los saltos.
-   - El limitador usa `req.ip`; no lee `X-Forwarded-For` directamente. Así, sin `trust proxy`, una cabecera falsa no cambia la IP.
-   - Tests: `trust proxy` es `false` sin demo y `1` con demo; sin demo, dos `X-Forwarded-For` distintos comparten contador; con demo, se distinguen; el limitador no cuenta lecturas.
+7. **Sin límite de escrituras en el demo** (decisión revisada el 2026-12-17): se retiran el middleware en memoria, el `trust proxy` y sus tests. El límite solo cubría disponibilidad, no confidencialidad ni integridad; los datos son sintéticos y efímeros, el contador se reiniciaba con la instancia y el límite por IP no era fiable detrás de Cloudflare y Render. `createApp` deja de recibir `demo`; la bandera solo controla la siembra en `startServer`. Tests: con demo activo, 61 escrituras no se limitan (nunca `429`) y la app no confía en `X-Forwarded-For`.
 8. **Configuración de Render**:
    - `render.yaml` con servicio web Node, plan free, build `npm ci --include=dev && npm run build`, start `npm start`, health check `/api/health` y variables `HOST=0.0.0.0` y `STUDYTRACK_DEMO=true`.
    - `.node-version` con `22.22.2` para fijar la versión; el `engines` actual ya la acepta.
@@ -75,10 +72,9 @@
 
 | Archivo | Cambio |
 |---|---|
-| `docs/constitution.md` | Enmienda aprobada del principio de datos y secretos; versión 1.3.1. |
-| `backend/src/app.js` | Fábrica `createApp` con `frontendDistDir` y `demo`; `trust proxy` solo en demo; export por defecto. |
+| `docs/constitution.md` | Enmienda aprobada del principio de datos y secretos; versiones 1.3.1 y 1.4.0 (retira el límite de escritura). |
+| `backend/src/app.js` | Fábrica `createApp` con `frontendDistDir`; export por defecto. |
 | `backend/src/static/frontendAssets.js` | Servido estático, fallback a `index.html` y respuesta 503 si falta el build. |
-| `backend/src/demo/demoRateLimit.js` | Middleware en memoria del límite de escrituras del demo; usa `req.ip`. |
 | `backend/src/serverConfig.js` | Bandera `demo` desde `STUDYTRACK_DEMO`. |
 | `backend/src/startup/seedDemoData.js` | Siembra automática condicionada, con log y captura de errores; único llamador de `applyIfEmpty()`. |
 | `backend/src/startup/startServer.js` | Orquestación testeable del arranque: validar, sembrar demo y escuchar. |
@@ -86,8 +82,7 @@
 | `backend/src/seed/seed.service.js` | `applyIfEmpty()` que reutiliza `apply()`; orden configuración → temáticas → clases; no sobrescribe configuración. |
 | `backend/src/server.js` | Punto de entrada que invoca `startServer` con la configuración real. |
 | `backend/test/app.static.test.js` | Tests del servido estático y del fallback. |
-| `backend/test/demo/demoRateLimit.test.js` | Tests del límite de escrituras y de `X-Forwarded-For` según `trust proxy`. |
-| `backend/test/demo/demoTrustProxy.test.js` | Tests de que `trust proxy` solo se activa en demo con valor `1`. |
+| `backend/test/app.test.js` | Comprueba que la app no confía en `X-Forwarded-For` y simula `settingsRepository` en `POST /api/seed`. |
 | `backend/test/startup/seedDemoData.test.js` | Tests de la siembra demo y de que `demo: false` no la ejecuta. |
 | `backend/test/startup/startServer.test.js` | Test de humo del arranque de producción y de la puerta de la semilla demo. |
 | `backend/test/serverConfig.test.js` | Tests de la bandera demo. |
@@ -121,8 +116,7 @@
 - **Build en CI.** Añadir `npm run build` al job existente detecta fallos de compilación de producción sin depender de Render. Alternativa descartada: confiar solo en la comprobación manual antes de desplegar.
 - **Manual para Render y Windows.** La plataforma externa y el acceso directo de Windows tienen credenciales, red, arranque en frío y UX que no conviene automatizar en este proyecto. Alternativa descartada: runner de Windows y llamadas a Render desde la CI, con más dependencias y fragilidad que valor.
 - **Capturar el fallo de la semilla.** Un fallo de escritura no debe tumbar el demo; se registra y la app queda vacía. Alternativa descartada: abortar el arranque.
-- **Límite en memoria.** No añade dependencias ni infraestructura y es suficiente para un demo efímero. Alternativa descartada: Redis o un limitador externo, desproporcionado para el plan free.
-- **`trust proxy` acotado.** Solo se activa con demo y valor `1`, que corresponde al proxy de Render; en local y desarrollo no se confía en `X-Forwarded-For`. Alternativa descartada: `trust proxy: true` global, que acepta saltos no verificados y permite falsificar la IP.
+- **Sin límite de escrituras.** Se retiraron el limitador en memoria y el `trust proxy` porque no protegían confidencialidad ni integridad (datos sintéticos y sin secretos), el almacén es efímero y el contador se reiniciaba con la instancia, y el límite por IP no era fiable detrás de dos proxies (Cloudflare y Render). Alternativas descartadas: mantener el límite con `trust proxy` ajustado, que añadía fragilidad y tests sin cubrir un riesgo real; y un presupuesto global de escrituras, que sí acota el recurso pero puede bloquear a visitantes legítimos por culpa de uno solo.
 - **Render Blueprint versionado.** Hace reproducible el despliegue y deja la configuración en el repo. Alternativa descartada: configurar solo desde el panel, que no queda documentado.
 - **Lanzador PowerShell + VBS.** Es nativo en Windows, no añade dependencias y permite ejecución oculta con PID. Alternativa descartada: un lanzador Node multiplataforma, que sigue necesitando un envoltorio para el acceso directo y añade más código que probar.
 - **Estado con PID, puerto y hora de inicio.** Permite reconocer el servidor y evita matar un PID reciclado por otro proceso. `stop.ps1` verifica proceso, línea de comandos, hora y puerto antes de detener. Alternativa descartada: guardar solo el PID y confiar en que Windows no lo reutilice.
@@ -132,8 +126,8 @@
 
 ## Riesgos
 
-- **Escrituras públicas y abuso.** Se mitiga con el límite por IP, datos sintéticos, almacenamiento efímero y reinicio al dormir o redesplegar; se revisan logs tras el despliegue. Si el abuso crece, se pasa a solo lectura en una iteración posterior.
-- **Conflicto con la constitución.** Resuelto con la enmienda 1.3.1; cualquier cambio futuro del demo debe respetar sus condiciones.
+- **Escrituras públicas y abuso.** Se acepta el riesgo: los datos son sintéticos, el almacén es efímero y la instancia se reinicia sola al dormir o redesplegar; se revisan logs tras el despliegue. Si el abuso crece, se pasa a solo lectura en una iteración posterior.
+- **Conflicto con la constitución.** Resuelto con las enmiendas 1.3.1 y 1.4.0; cualquier cambio futuro del demo debe respetar sus condiciones.
 - **Escritura accidental en los tests.** La semilla ahora toca la configuración; todos los tests que la ejecutan deben simular `settingsRepository`. Se revisa `git status backend/data` tras ejecutar la suite.
 - **Semilla con fechas límite.** Enero, cambio de año y año bisiesto se prueban con `today` fijo; las fechas se generan con la misma utilidad local que usa la app (sin UTC para el día).
 - **Esquema de `render.yaml`.** Se valida en el primer despliegue; si el panel rechaza algún campo, se corrige y se documenta la configuración equivalente.
@@ -141,23 +135,21 @@
 - **Cobertura del build real.** El test de humo usa un directorio estático temporal; `npm run build` en CI y la comprobación manual `build && start` cubren el build real de Vite.
 - **Semilla al arrancar.** Cambia la regla actual; se limita a `STUDYTRACK_DEMO` y se actualiza README/AGENTS. Los tests cubren los tres casos (activa, inactiva, con datos) y que `demo: false` no llama a `applyIfEmpty()`.
 - **Fallo parcial de la semilla.** El orden configuración → temáticas → clases evita dejar clases sin configuración; el reintento conserva lo ya escrito y completa lo que falte.
-- **IP falsificada.** Sin `trust proxy`, `X-Forwarded-For` no se tiene en cuenta; con demo y valor `1` solo se confía en el proxy inmediato. Se prueba con cabeceras falsas.
 - **PID reciclado.** Windows puede reutilizar un PID; el lanzador comprueba proceso, línea de comandos, hora de inicio y puerto antes de detener, y no mata si no coincide.
 - **Fallo silencioso del `.vbs`.** El log y el aviso visible cubren Node ausente, build ausente, puerto ocupado y errores de arranque.
 - **Lanzador no cubierto por CI.** Es específico de Windows y se verifica con una lista manual; la lógica se mantiene pequeña y con mensajes claros.
 - **Puerto ocupado, estado caducado o Node ausente.** El lanzador comprueba salud, prueba la lista de reserva, descarta un estado que ya no responde y muestra el log si el arranque falla.
 - **Cambio de puerto y `localStorage`.** Si se usa un puerto de reserva, el origen cambia y el cronómetro/periodo guardados en el navegador no aparecen en ese origen; los datos del backend se conservan. Se documenta como limitación del caso excepcional.
 - **Arranque en frío.** Se documenta el minuto aproximado de espera; no se intenta mantener despierto el servicio.
-- **Memoria del limitador.** Se purgan las entradas caducadas al superar un tamaño razonable; el test cubre la reutilización de la ventana.
 - **Rutas con espacios.** PowerShell y VBS citan las rutas; se prueba con una carpeta que contenga espacios.
 
 ## Verificación contra la constitución
 
 - Principio 1: no se añaden dependencias; se reutilizan Express, Node y PowerShell del sistema.
 - Principio 2: la spec 016 define el comportamiento y sus criterios; no se implementa hasta su aprobación y la de la enmienda.
-- Principio 3: el estático, el limitador y la siembra viven en módulos separados; `startServer` solo orquesta y las rutas no acceden a datos.
+- Principio 3: el estático y la siembra viven en módulos separados; `startServer` solo orquesta y las rutas no acceden a datos.
 - Principio 4: cada RF nuevo lleva test rojo → verde; al cierre se hace mutación por reversión de las reglas nuevas.
-- Principio 5: se enmienda para permitir el demo público con datos sintéticos, efímeros y limitados; no se versionan datos ni secretos y no hay datos personales.
+- Principio 5: se enmienda para permitir el demo público con datos sintéticos y efímeros; no se versionan datos ni secretos y no hay datos personales.
 - Principio 6: mensajes y documentación en español; identificadores y código en inglés.
 
 ## Plan de pruebas (RF → test)
@@ -166,7 +158,6 @@
 |---|---|
 | NFR-8, NFR-9 | Los tests de semilla y de inicio usan un almacén temporal; `git ls-files backend/data` sigue vacío; el modo local no escribe en el demo; el número de clases de la semilla está entre 15 y 20. |
 | NFR-10, NFR-11 | El test de humo usa estático y almacén temporales y puerto 0; la CI ejecuta `npm run build`. |
-| NFR-12 | Sin demo, `trust proxy` es `false` y `X-Forwarded-For` no altera la IP; con demo es `1` y el limitador distingue la IP real. |
 | NFR-13 | La documentación y la prueba manual de Render cubren reinicio, redeploy y spin-down; `fileStore.writeData` sigue usando temporal + `rename`. |
 | RF-19 | Con `today` fijo en varios días del año, la semilla tiene fechas pasadas o iguales a hoy y cubre todos los periodos (día, semana, 2 semanas, mes, 3/6/12 meses, año natural y todos). |
 | RF-20 | La semilla incluye una versión de configuración válida con cupo y día fijo, y al menos una clase en un domingo (día libre fijo). |
@@ -180,7 +171,6 @@
 | RF-8 | Demo activo con clases: no se escribe nada. |
 | RF-9 | Demo inactivo: no se escribe nada y `applyIfEmpty()` no se llama; `POST /api/seed` manual sigue disponible. |
 | RF-10 | La semilla lanza error: se registra y el arranque continúa. |
-| RF-11 | 60 escrituras permitidas; la 61 en la ventana responde 429 y no escribe; al caducar la ventana vuelve a permitir. |
 | RF-12 a RF-17 y RF-23 a RF-24 | Lista manual en Windows: arrancar, reabrir, detener, datos locales, Node ausente o antiguo, puerto preferido libre, puerto preferido ocupado por otro servicio, StudyTrack ya en un puerto de reserva, estado caducado, PID reutilizado por otro proceso, todos los puertos ocupados, fallo visible en log y ruta con espacios. |
 | Demo en Render | Lista manual: despliegue desde `main`, `/api/health`, URL poblada, escritura permitida, reinicio/redeploy/spin-down que borra los JSON y semilla que repuebla. |
 | RF-18 | `npm run dev`, `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e` siguen en verde. |
@@ -192,7 +182,7 @@
 3. Script de arranque de producción, test de humo, `npm run build` en CI y comprobación manual `build` + `start`.
 4. Semilla relativa, cobertura de periodos y días libres con tests.
 5. Bandera demo, `applyIfEmpty` y siembra automática con tests.
-6. Límite de escrituras del demo con tests.
+6. Retirada del límite de escrituras del demo (2026-12-17): código, tests, spec y documentación.
 7. `render.yaml` y `.node-version`; despliegue manual en Render.
 8. Lanzador local de Windows con puerto preferido y reserva, y su README.
 9. Documentación general y verificación manual completa.

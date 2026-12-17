@@ -62,15 +62,18 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 - Test: `backend/test/serverConfig.test.js`, `backend/test/startup/seedDemoData.test.js` y `backend/test/startup/startServer.test.js` (activo sin clases, activo con clases, inactivo, `demo: false` sin llamada a `applyIfEmpty()` y error).
 - Hecho cuando: los tests pasan y la semilla no se ejecuta sin la bandera ni sobrescribe datos existentes. (Hecho el 2026-12-16; `applyIfEmpty()` solo se invoca desde `seedDemoData`; tests en rojo antes de implementar.)
 
-## T6 — Límite de escrituras del demo
+## T6 — Retirada del límite de escrituras del demo
 
-- [x] Crear el middleware en memoria con ventana de 5 minutos y 60 escrituras por IP real; usar `req.ip`, no leer `X-Forwarded-For` directamente.
-- [x] Responder 429 con `Retry-After` y mensaje en español; no contar lecturas.
-- [x] Montarlo solo con `demo` activo.
-- [x] Configurar `trust proxy` a `1` solo con `demo` activo; en desarrollo y local debe quedar `false`.
-- [x] Purgar entradas caducadas para acotar la memoria.
-- Test: `backend/test/demo/demoRateLimit.test.js` (60 permitidas, 61 rechazada, caducidad de ventana, solo escrituras y purga; sin demo, `X-Forwarded-For` no cambia la IP; con demo, sí) y `backend/test/demo/demoTrustProxy.test.js` (`false` sin demo, `1` con demo).
-- Hecho cuando: los tests pasan, una escritura rechazada no modifica datos y no se confía en cabeceras falsas fuera del demo. (Hecho el 2026-12-16; tests en rojo antes de implementar y `backend/data` sin cambios.)
+> Sustituye a la versión anterior de T6 (2026-12-16), que implementó el límite retirado el 2026-12-17.
+
+- [x] Retirar `backend/src/demo/demoRateLimit.js` y sus tests (`demoRateLimit.test.js` y `demoTrustProxy.test.js`).
+- [x] Quitar de `createApp` el parámetro `demo`, el `trust proxy` y el montaje del limitador; ajustar `startServer`.
+- [x] Cambiar el test de demo de `startServer`: 61 escrituras no se limitan (nunca `429`).
+- [x] Añadir en `app.test.js` que la app no confía en `X-Forwarded-For`.
+- [x] Actualizar spec (RF-11, NFR-4, NFR-12, casos límite, criterios y decisiones), plan, README y AGENTS.
+- [x] Enmendar la constitución a 1.4.0 sin límite de escritura.
+- Test: `backend/test/startup/startServer.test.js` (rojo → verde: antes la escritura 61 responde `429`, después `404`) y `backend/test/app.test.js` (`trust proxy` desactivado).
+- Hecho cuando: no queda código, test ni documentación del límite; `npm test` y `npm run lint` verdes; la comprobación A4 de Render deja de aplicar. (Hecho el 2026-12-17; rojo comprobado en Windows con `expected: 404, actual: 429` antes de retirar el limitador; Windows y WSL en verde: 316 backend + 681 frontend + 115 paquetes, lint 0, audit 0 y build OK.)
 
 ## T7 — Configuración de Render
 
@@ -105,7 +108,7 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 
 - [x] Ejecutar `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e`. (Hecho el 2026-12-16: 681 frontend + 324 backend + 115 paquetes, lint y build en verde; E2E 35/35.)
 - [ ] Comprobar que la CI en `main` pasa con lint, tests, build y E2E. (Pendiente de commit/push y ejecución en GitHub Actions.)
-- [x] Hacer mutación por reversión de las reglas automatizadas nuevas (estático, fallback, 503 sin build, arranque, propagación de demo, bandera demo, semilla, periodos, días libres, total 15–20, orden de escritura, configuración no sobrescrita, `applyIfEmpty`, captura de fallo, límite, ventana, lecturas, purga, `trust proxy` y montaje del limitador). (Hecho el 2026-12-16: 23 mutaciones detectadas; la propagación de demo en `startServer` destapó un hueco y se cubrió con un test de integración.)
+- [x] Hacer mutación por reversión de las reglas automatizadas nuevas (estático, fallback, 503 sin build, arranque, propagación de demo, bandera demo, semilla, periodos, días libres, total 15–20, orden de escritura, configuración no sobrescrita, `applyIfEmpty` y captura de fallo). (Hecho el 2026-12-16: 23 mutaciones detectadas; la propagación de demo en `startServer` destapó un hueco y se cubrió con un test de integración. El límite, la ventana, las lecturas, la purga, el `trust proxy` y el montaje del limitador se verificaron entonces y se retiraron el 2026-12-17.)
 - [ ] Hacer mutación por reversión de PID y log del lanzador local de Windows. (No verificable en este entorno Linux sin PowerShell/Windows; queda junto a la lista manual de T8.)
 - [x] Comprobar que `git ls-files backend/data` está vacío y que ningún test escribe en los datos locales. (Hecho el 2026-12-16; `backend/data/*.json` conserva `mtime` y `e2e/.data` no queda como residuo.)
 - [x] Actualizar `MEMORY.md` y, si aplica, `DEUDA_TECNICA.md`. (Hecho el 2026-12-16; `DEUDA_TECNICA.md` no cambia porque no hay deuda nueva que registrar.)

@@ -1,5 +1,4 @@
 import express from 'express';
-import { createDemoRateLimit } from './demo/demoRateLimit.js';
 import { createRequestLogger } from './middleware/requestLogger.js';
 import seedRoutes from './seed/seed.routes.js';
 import sessionsRoutes from './sessions/sessions.routes.js';
@@ -10,20 +9,12 @@ import themesRoutes from './themes/themes.routes.js';
 
 /**
  * Crea la aplicación con dependencias inyectables para poder probar el servido
- * estático con un directorio temporal. En modo demo confía en un único proxy
- * (`trust proxy` = 1) y monta el límite de escrituras de la API.
+ * estático con un directorio temporal.
  */
-export const createApp = ({ frontendDistDir = defaultFrontendDistDir, demo = false } = {}) => {
+export const createApp = ({ frontendDistDir = defaultFrontendDistDir } = {}) => {
   const app = express();
 
-  if (demo) {
-    app.set('trust proxy', 1);
-  }
-
   app.use(createRequestLogger());
-  if (demo) {
-    app.use('/api', createDemoRateLimit());
-  }
   app.use(express.json());
 
   app.get('/api/health', (_request, response) => {

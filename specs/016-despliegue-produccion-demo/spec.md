@@ -1,7 +1,7 @@
 # Spec 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
 
 > Origen: petición del mantenedor (portafolio y uso diario)
-> Estado: aprobada (2026-12-15)
+> Estado: aprobada (2026-12-17)
 
 ## Contexto y objetivo
 
@@ -34,7 +34,6 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - **Respuesta de StudyTrack**: HTTP 200 con el cuerpo `{ status: 'ok', app: 'StudyTrack' }` en la comprobación de salud.
 - **Siembra automática**: carga de datos de ejemplo al arrancar, solo con el modo demo activo y sin clases. No incluye la carga manual de datos de ejemplo.
 - **Estado del lanzador**: PID, puerto y hora de inicio guardados en `%LOCALAPPDATA%\StudyTrack\` para reconocer el servidor local y detenerlo con seguridad.
-- **Escritura**: alta, edición o borrado de clases, temáticas o configuración.
 
 ## Requisitos funcionales (EARS)
 
@@ -48,7 +47,6 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - RF-8: SI la aplicación arranca en modo demo y ya hay clases registradas, ENTONCES EL SISTEMA no modifica ni duplica datos.
 - RF-9: MIENTRAS el modo demo no está activo, EL SISTEMA no carga datos de ejemplo automáticamente al arrancar; la carga manual de datos de ejemplo conserva su comportamiento.
 - RF-10: SI la carga automática de datos de ejemplo falla, ENTONCES EL SISTEMA registra el fallo y sigue sirviendo la aplicación, que queda sin datos de ejemplo.
-- RF-11: SI un visitante supera 60 escrituras en 5 minutos desde la misma IP real del visitante, ENTONCES EL SISTEMA responde con un error explícito de límite y no modifica los datos.
 - RF-12: CUANDO el mantenedor activa la aplicación local desde una acción del sistema operativo, EL SISTEMA inicia el servidor y abre el navegador en la dirección local sin exigir terminal ni entorno de desarrollo.
 - RF-13: SI el servidor local ya está en marcha en el puerto preferido o en otro de la lista de puertos locales, ENTONCES la acción solo abre el navegador en ese puerto y no inicia un segundo servidor.
 - RF-14: CUANDO el mantenedor detiene la aplicación local, EL SISTEMA cierra el servidor y libera el puerto.
@@ -68,7 +66,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - NFR-1: Sin dependencias nuevas; se mantienen las versiones exactas y el stack actual.
 - NFR-2: El demo y el uso local usan la misma interfaz construida; no hay dos implementaciones.
 - NFR-3: El servidor local escucha solo en la interfaz de loopback; el alojado escucha en la interfaz pública que exige el proveedor.
-- NFR-4: El demo público solo contiene datos sintéticos, sin datos personales ni secretos, y aplica un límite de escrituras.
+- NFR-4: El demo público solo contiene datos sintéticos, sin datos personales ni secretos.
 - NFR-5: Antes de aceptar peticiones, el arranque valida los datos guardados y, si corresponde, carga la semilla del demo.
 - NFR-6: Los mensajes nuevos están en español y no se alteran la accesibilidad ni el comportamiento responsive existentes.
 - NFR-7: Se acepta y documenta que el demo puede tardar hasta un minuto en despertar tras un periodo de inactividad.
@@ -76,7 +74,6 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - NFR-9: Los datos de ejemplo ocupan entre 15 y 20 clases en total, no crecen con el tiempo y se distribuyen con pocos registros por periodo en lugar de cientos.
 - NFR-10: El arranque de producción se cubre con un test de humo automatizado que usa un almacén temporal, un directorio estático temporal y un puerto libre, sin depender de `frontend/dist` ni de servicios externos.
 - NFR-11: La CI ejecuta `npm run build` además de lint, tests y E2E; no se añaden runners ni dependencias nuevas.
-- NFR-12: El límite de escrituras solo confía en `X-Forwarded-For` cuando el modo demo está activo y se configura exactamente un proxy; en desarrollo y en local no se confía en esa cabecera.
 - NFR-13: El demo usa almacenamiento efímero: cada reinicio, redeploy o spin-down pierde los JSON y la semilla vuelve a poblar. Las escrituras usan archivos temporales y renombrado atómico para no dejar un JSON a medias.
 
 ## Casos límite
@@ -86,8 +83,6 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - El demo arranca sin clases, con clases, o con temáticas pero sin clases.
 - La semilla del demo falla al escribir.
 - Falla la escritura de la configuración inicial y queda pendiente reintentar la siembra.
-- Se alcanza el límite de escrituras y se vuelve a intentar dentro de la ventana.
-- Se envía `X-Forwarded-For` falso en local o en el demo.
 - El servidor local ya está en marcha en el puerto preferido.
 - El servidor local ya está en marcha en un puerto de reserva por un choque anterior.
 - El puerto preferido está libre.
@@ -109,7 +104,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 
 ## Fuera de alcance
 
-- Autenticación, cuentas de usuario y modo de solo lectura.
+- Autenticación, cuentas de usuario, modo de solo lectura y límite de escrituras.
 - Persistencia real en el demo: disco persistente, base de datos, copias de seguridad o varias instancias.
 - Aviso visible de «demo» o botón para restablecer los datos.
 - Dominio propio, PWA, funcionamiento sin conexión y configuración manual de HTTPS.
@@ -120,7 +115,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 
 ## Criterios de finalización
 
-- RF-1 a RF-11, RF-18 y RF-19 a RF-22 cubiertos por tests automatizados, incluido un test de humo del arranque de producción.
+- RF-1 a RF-10, RF-18 y RF-19 a RF-22 cubiertos por tests automatizados, incluido un test de humo del arranque de producción.
 - La semilla contiene entre 15 y 20 clases en total y sigue cubriendo todos los periodos.
 - RF-12 a RF-17 y RF-23 a RF-24 comprobados con una lista manual en el equipo local.
 - `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e` en verde desde la raíz y en la CI.
@@ -136,12 +131,11 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 
 ## Decisiones resueltas
 
-- Constitución: enmienda aprobada el 2026-12-15 (versión 1.3.1). El demo público solo contiene datos sintéticos y efímeros, sin datos personales, con límite de escritura. La línea «Sin CI» se actualizó para reflejar la CI existente.
+- Constitución: enmienda aprobada el 2026-12-15 (versión 1.3.1). El demo público solo contiene datos sintéticos y efímeros, sin datos personales. La línea «Sin CI» se actualizó para reflejar la CI existente. La versión 1.4.0 (2026-12-17) retiró el límite de escritura.
 - La demo abre poblada salvo fallo de la semilla (RF-10).
 - La regla de siembra se actualiza: los datos de ejemplo solo se cargan automáticamente al arrancar con el modo demo activo y sin clases registradas; en desarrollo y en local nunca se siembra automáticamente. La carga manual de datos de ejemplo sigue disponible como acción manual.
 - La semilla escribe primero la configuración (solo si no existe), después las temáticas y por último las clases, para que un fallo no deje clases sin configuración y el siguiente arranque pueda reintentar.
-- El límite de escrituras es de 60 cada 5 minutos por IP real del visitante.
-- `trust proxy` se activa solo en modo demo, con valor `1`; en desarrollo y en local queda desactivado. El limitador usa `req.ip`, no lee `X-Forwarded-For` directamente.
+- El demo no limita escrituras (revisión del 2026-12-17). Se retiraron RF-11 y NFR-12, el limitador en memoria y el `trust proxy` del modo demo: el límite solo cubría disponibilidad, no confidencialidad ni integridad (los datos son sintéticos, sin secretos, y el almacén es efímero, así que el daño se cura al reiniciar); el contador se reiniciaba con la instancia y el límite por IP no era fiable detrás de Cloudflare y Render, porque `trust proxy = 1` no identificaba al visitante. Se acepta el riesgo residual de disponibilidad y se conserva la numeración del resto de requisitos para no invalidar referencias anteriores.
 - Para considerar disponible la interfaz basta con que exista `index.html`; si falta un asset se responde 404.
 - La concurrencia entre visitantes queda documentada como «última escritura gana»; el lanzador comprueba también la versión mínima de Node.
 - La comprobación de salud del lanzador valida el cuerpo `{ status: 'ok', app: 'StudyTrack' }` y comprueba si el puerto está ocupado antes de arrancar.

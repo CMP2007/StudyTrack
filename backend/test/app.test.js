@@ -67,6 +67,10 @@ describe('app · respuestas básicas', () => {
     const response = await fetch(`${baseUrl}/api/nope`);
     assert.equal(response.status, 404);
   });
+
+  it('no confía en X-Forwarded-For', () => {
+    assert.equal(app.get('trust proxy'), false);
+  });
 });
 
 describe('app · logging de peticiones (B2-4)', () => {

@@ -259,10 +259,9 @@ se pueden sobrescribir por entorno). La interfaz se considera disponible si exis
   `404`; la API conserva sus errores JSON y nunca entrega la interfaz.
 
 `STUDYTRACK_DEMO=true` (o `1`) activa el modo demo público: al arrancar, después de validar los
-datos guardados y antes de aceptar peticiones, carga la semilla si no hay clases; confía en un
-único proxy (`trust proxy = 1`) y limita las escrituras de la API a 60 cada 5 minutos por IP real
-del visitante (`429` con `Retry-After`). Sin la variable (o con cualquier otro valor) no se siembra
-automáticamente, `trust proxy` queda desactivado y no hay límite de escrituras.
+datos guardados y antes de aceptar peticiones, carga la semilla si no hay clases. Sin la variable
+(o con cualquier otro valor) no se siembra automáticamente. El demo no limita las escrituras: los
+datos son sintéticos y el almacén es efímero (ver limitaciones).
 
 El despliegue público usa Render (plan free) con el Blueprint [`render.yaml`](render.yaml):
 despliega desde `main`, construye con `npm ci --include=dev && npm run build`, arranca con
@@ -283,8 +282,8 @@ La versión de Node se fija en [`.node-version`](.node-version) (22.22.2).
   de usuario; cualquier visitante puede crear, editar y borrar datos. No hay persistencia real ni
   copias de seguridad: los datos se pierden al reiniciar, redesplegar o dormir la instancia. Varios
   visitantes que editan a la vez siguen la regla de «última escritura gana». Usa solo datos
-  sintéticos: no introduzcas datos personales. El límite de escrituras es por IP real y se reinicia
-  con la instancia.
+  sintéticos: no introduzcas datos personales. No hay límite de escrituras; se acepta el riesgo de
+  abuso porque el almacén es efímero y solo contiene datos sintéticos.
 
 ### Uso local en Windows (sin entorno de desarrollo)
 

@@ -218,7 +218,7 @@ describe('startServer · siembra automática del demo', () => {
     }
   });
 
-  it('con demo activo confía en el proxy y limita las escrituras de la app', async () => {
+  it('con demo activo no limita las escrituras', async () => {
     const started = await startServer({
       config: { port: 0, host: '127.0.0.1', demo: true },
       frontendDistDir: distDir,
@@ -232,11 +232,9 @@ describe('startServer · siembra automática del demo', () => {
     });
 
     try {
-      for (let index = 0; index < 60; index += 1) {
+      for (let index = 0; index < 61; index += 1) {
         assert.equal((await writeFrom('198.51.100.1')).status, 404);
       }
-
-      assert.equal((await writeFrom('198.51.100.1')).status, 429);
       assert.equal((await writeFrom('198.51.100.2')).status, 404);
     } finally {
       await closeServer(started.server);

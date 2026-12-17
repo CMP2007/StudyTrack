@@ -21,7 +21,7 @@ export async function startServer({
   await validateData();
   await seedDemo({ demo, logger });
 
-  const app = createAppFn({ frontendDistDir, demo });
+  const app = createAppFn({ frontendDistDir });
   const server = app.listen(config.port, config.host);
 
   await new Promise((resolve, reject) => {
