@@ -116,8 +116,27 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 - Test: matriz RF → test completa y mutaciones detectadas.
 - Hecho cuando: todo está en verde y la verificación de cierre no tiene bloqueantes.
 
+## T11 — Ajuste del lanzador y del reloj (2026-12-17)
+
+- [x] Añadir `toggle.ps1` y hacer que `studytrack.vbs` alterne inicio y parada; conservar `stop.vbs` como parada explícita.
+- [x] Añadir `install.ps1` e `install.vbs` para ejecutar `npm ci` y `npm run build` con log y aviso visible.
+- [x] Ampliar timeouts, reintentos y tolerancias en `start.ps1`/`stop.ps1`, rotar logs a `.prev.log` y arrancar Node con `--max-old-space-size=192`.
+- [x] Separar el reloj del cronómetro (`useLiveClock`) para no re-renderizar `App` en cada tick manteniendo el guardado de RF-19.
+- Test: `npm test`, `npm run lint`, `npm run build`; lista manual en Windows de RF-25 a RF-28 (alternar, instalar, logs rotados, heap y parada bajo carga).
+- Hecho cuando: tests y lint en verde y la lista manual de Windows queda documentada.
+
+## T12 — Confirmación, indicador y bloqueo del lanzador (2026-12-17)
+
+- [x] Añadir a `toggle.ps1` un mutex de instancia única: si ya hay un inicio o una parada en curso, mostrar un aviso de espera y salir sin lanzar otro proceso ni tocar el estado.
+- [x] Pedir confirmación antes de detener (Sí/No con No por defecto) indicando el puerto en marcha; registrar la cancelación en `studytrack.log`.
+- [x] Mostrar una ventana de progreso con barra animada durante el inicio y la parada, manteniéndola respondiendo mientras corre el script hijo y cerrándola siempre en `finally`.
+- [x] Hacer que `stop.vbs` use `toggle.ps1 -StopOnly` para compartir confirmación e indicador sin arrancar nunca la aplicación.
+- [x] Actualizar `README.md`, `AGENTS.md`, `scripts/local/README.md`, spec, plan y `MEMORY.md`.
+- Test: lista manual en Windows de RF-25 a RF-30 (confirmar/cancelar detención, indicador de inicio y parada, segundo lanzamiento durante una operación y `stop.vbs` apagado); `npm test` y `npm run lint`.
+- Hecho cuando: la lista manual queda documentada y no se puede interrumpir ni duplicar una operación por un segundo doble clic.
+
 ## Orden y dependencias
 
 T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10.
 
-T0 protege los datos antes de tocar código. T1 está hecho. T2 es la base de T3 y T7. T3 crea `startServer` y su test de humo; T5 lo amplía con la siembra demo. T4 define la semilla que usa T5; T5 debe estar antes de T7 para que el demo arranque poblado (el límite de T6 se retiró el 2026-12-17). T8 depende de T2 y T3. T9 y T10 cierran el conjunto.
+T0 protege los datos antes de tocar código. T1 está hecho. T2 es la base de T3 y T7. T3 crea `startServer` y su test de humo; T5 lo amplía con la siembra demo. T4 define la semilla que usa T5; T5 debe estar antes de T7 para que el demo arranque poblado (el límite de T6 se retiró el 2026-12-17). T8 depende de T2 y T3. T9 y T10 cierran el conjunto. T11 y T12 ajustan el lanzador local y el rendimiento del cronómetro.

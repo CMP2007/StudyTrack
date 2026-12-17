@@ -95,8 +95,11 @@
 | `.node-version` | Versión de Node para Render y nvm. |
 | `scripts/local/start.ps1` | Arranque local con puerto preferido y reserva, salud, estado con PID/puerto/hora, log y navegador. |
 | `scripts/local/stop.ps1` | Parada segura: verifica proceso, comando, hora y puerto antes de detener; limpia el estado. |
-| `scripts/local/studytrack.vbs` | Envoltorio oculto para el acceso directo de inicio; propaga el fallo y avisa. |
-| `scripts/local/stop.vbs` | Envoltorio oculto para el acceso directo de parada; propaga el fallo y avisa. |
+| `scripts/local/studytrack.vbs` | Envoltorio oculto del acceso directo único; alterna inicio y parada mediante `toggle.ps1`. |
+| `scripts/local/toggle.ps1` | Decide entre `start.ps1` y `stop.ps1` según el estado guardado y la salud; bloquea ejecuciones solapadas con un mutex, confirma la detención con No por defecto y muestra el indicador de progreso. |
+| `scripts/local/install.ps1` | Comprueba Node/npm, ejecuta `npm ci` y `npm run build`, registra la salida y avisa del resultado. |
+| `scripts/local/install.vbs` | Envoltorio oculto del acceso directo de instalación; propaga el fallo y avisa. |
+| `scripts/local/stop.vbs` | Envoltorio oculto para la parada explícita; llama a `toggle.ps1 -StopOnly` y propaga el fallo con aviso. |
 | `scripts/local/README.md` | Requisitos, uso, puertos, estado, logs y datos del lanzador local. |
 | `README.md` | Demo, modo producción, Render, datos efímeros, escritura atómica y uso local. |
 | `AGENTS.md` | Comandos, estructura y variable de demo. |
@@ -143,6 +146,17 @@
 - **Arranque en frío.** Se documenta el minuto aproximado de espera; no se intenta mantener despierto el servicio.
 - **Rutas con espacios.** PowerShell y VBS citan las rutas; se prueba con una carpeta que contenga espacios.
 
+## Ajuste del 2026-12-17
+
+- `studytrack.vbs` delega en `toggle.ps1`: comprueba el puerto guardado con `/api/health`; si responde como StudyTrack pide confirmación (Sí/No, No por defecto) y llama a `stop.ps1` solo si se confirma; si no, llama a `start.ps1`. `stop.vbs` usa `toggle.ps1 -StopOnly` para compartir la confirmación y el indicador sin arrancar nunca la aplicación.
+- `toggle.ps1` usa un mutex de Windows para impedir operaciones solapadas: un segundo lanzamiento muestra un aviso de espera y termina sin tocar procesos ni estado. La confirmación y los avisos usan Windows Forms con respaldo de `WScript.Shell`.
+- Durante el inicio y la parada, `toggle.ps1` muestra una ventana pequeña con barra de progreso de Windows Forms («Iniciando StudyTrack…» / «Deteniendo StudyTrack…») y sigue bombeando mensajes mientras espera al proceso hijo; la ventana se cierra siempre en `finally` y, si no se puede mostrar, la operación continúa y queda registrada.
+- Se conservan los reintentos de salud (`toggle.ps1` y `stop.ps1` con 3 intentos de 3 s) y el resto de medidas de RF-27 y RF-28.
+- `install.vbs`/`install.ps1` automatizan `npm ci` y `npm run build`, validan la versión de Node, registran la salida en `%LOCALAPPDATA%\StudyTrack\install.log` y avisan del resultado.
+- Robustez en equipos saturados: `start.ps1` espera hasta 40 s con salud de 2,5 s; `stop.ps1` reintenta la salud 3 veces con 3 s por intento, tolera 5 s en `startedAt` y espera 15 s a la liberación del puerto. Los `TcpListener` y respuestas HTTP siguen liberándose en `finally`.
+- Rotación de logs al iniciar a `.prev.log` y `--max-old-space-size=192` para Node.
+- El cronómetro conserva el guardado de RF-19, pero el segundo mostrado vive en `useLiveClock` dentro de `LiveTimerCard`; `useLiveTimer` ya no actualiza estado en cada tick y `App` no se re-renderiza cada segundo.
+
 ## Verificación contra la constitución
 
 - Principio 1: no se añaden dependencias; se reutilizan Express, Node y PowerShell del sistema.
@@ -172,6 +186,8 @@
 | RF-9 | Demo inactivo: no se escribe nada y `applyIfEmpty()` no se llama; `POST /api/seed` manual sigue disponible. |
 | RF-10 | La semilla lanza error: se registra y el arranque continúa. |
 | RF-12 a RF-17 y RF-23 a RF-24 | Lista manual en Windows: arrancar, reabrir, detener, datos locales, Node ausente o antiguo, puerto preferido libre, puerto preferido ocupado por otro servicio, StudyTrack ya en un puerto de reserva, estado caducado, PID reutilizado por otro proceso, todos los puertos ocupados, fallo visible en log y ruta con espacios. |
+| RF-25 a RF-28 | Lista manual en Windows: ejecutar `studytrack.vbs` dos veces (inicia, confirma y detiene), cancelar la confirmación, `install.vbs` con y sin build previo, arranque con logs anteriores (`.prev.log`), límite de heap activo y parada con el equipo cargado. |
+| RF-29 y RF-30 | Lista manual en Windows: indicador visible mientras inicia y mientras detiene (cerrándose al terminar o fallar), doble clic durante el arranque o la parada que solo muestra el aviso de espera sin lanzar un segundo servidor ni modificar `state.json`, y `stop.vbs` con la aplicación apagada. |
 | Demo en Render | Lista manual: despliegue desde `main`, `/api/health`, URL poblada, escritura permitida, reinicio/redeploy/spin-down que borra los JSON y semilla que repuebla. |
 | RF-18 | `npm run dev`, `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e` siguen en verde. |
 

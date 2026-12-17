@@ -25,6 +25,20 @@ function Write-Log {
   [System.IO.File]::AppendAllText($LogPath, "[$timestamp] $Message`r`n", $Utf8NoBom)
 }
 
+function Reset-LogFile {
+  param([string]$Path)
+  try {
+    if (Test-Path -LiteralPath $Path) {
+      $existing = Get-Item -LiteralPath $Path -ErrorAction SilentlyContinue
+      if ($null -ne $existing -and $existing.Length -gt 0) {
+        $previousPath = [System.IO.Path]::ChangeExtension($Path, '.prev.log')
+        Copy-Item -LiteralPath $Path -Destination $previousPath -Force -ErrorAction Stop
+      }
+    }
+  } catch { }
+  [System.IO.File]::WriteAllText($Path, '', $Utf8NoBom)
+}
+
 function Fail {
   param([string]$Message)
   Write-Log "ERROR: $Message"
@@ -59,32 +73,35 @@ function Read-SharedText {
 function Get-StudyTrackHealth {
   param(
     [int]$Port,
-    [int]$TimeoutMs = 1500
+    [int]$TimeoutMs = 3000,
+    [int]$Attempts = 1
   )
-  try {
-    $request = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$Port/api/health")
-    $request.Method = 'GET'
-    $request.Timeout = $TimeoutMs
-    $request.ReadWriteTimeout = $TimeoutMs
-    $request.Proxy = $null
-    $response = $request.GetResponse()
+  for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     try {
-      if ([int]$response.StatusCode -ne 200) { return $false }
-      $stream = $response.GetResponseStream()
-      $reader = New-Object System.IO.StreamReader($stream)
+      $request = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$Port/api/health")
+      $request.Method = 'GET'
+      $request.Timeout = $TimeoutMs
+      $request.ReadWriteTimeout = $TimeoutMs
+      $request.Proxy = $null
+      $response = $request.GetResponse()
       try {
-        $body = $reader.ReadToEnd()
+        if ([int]$response.StatusCode -ne 200) { return $false }
+        $stream = $response.GetResponseStream()
+        $reader = New-Object System.IO.StreamReader($stream)
+        try {
+          $body = $reader.ReadToEnd()
+        } finally {
+          $reader.Dispose()
+        }
+        $json = $body | ConvertFrom-Json
+        if ($json.status -eq 'ok' -and $json.app -eq 'StudyTrack') { return $true }
       } finally {
-        $reader.Dispose()
+        $response.Dispose()
       }
-      $json = $body | ConvertFrom-Json
-      return ($json.status -eq 'ok' -and $json.app -eq 'StudyTrack')
-    } finally {
-      $response.Dispose()
-    }
-  } catch {
-    return $false
+    } catch { }
+    if ($attempt -lt $Attempts) { Start-Sleep -Milliseconds 500 }
   }
+  return $false
 }
 
 function Test-PortFree {
@@ -186,7 +203,7 @@ function Open-ExistingStudyTrack {
 
 try {
   Initialize-StateDir
-  [System.IO.File]::WriteAllText($LogPath, '', $Utf8NoBom)
+  Reset-LogFile -Path $LogPath
 } catch {
   exit 1
 }
@@ -229,13 +246,13 @@ try {
     Fail "No se encontró el servidor en $serverEntry."
   }
   if (-not (Test-Path -LiteralPath $indexPath)) {
-    Fail "La interfaz no está construida: falta $indexPath. Ejecuta 'npm ci' y 'npm run build' en la raíz del proyecto."
+    Fail "La interfaz no está construida: falta $indexPath. Ejecuta scripts\local\install.vbs o 'npm ci' y 'npm run build' en la raíz del proyecto."
   }
 
   $savedState = Read-State
   if ($savedState) {
     Write-Log "Estado guardado: PID $($savedState.pid), puerto $($savedState.port), inicio $($savedState.startedAt)."
-    if (Get-StudyTrackHealth -Port $savedState.port) {
+    if (Get-StudyTrackHealth -Port $savedState.port -TimeoutMs 3000 -Attempts 2) {
       Open-ExistingStudyTrack -Port $savedState.port
     }
   } elseif (Test-Path -LiteralPath $StatePath) {
@@ -244,7 +261,7 @@ try {
 
   foreach ($port in $Ports) {
     if ($savedState -and $port -eq $savedState.port) { continue }
-    if (Get-StudyTrackHealth -Port $port) {
+    if (Get-StudyTrackHealth -Port $port -TimeoutMs 3000 -Attempts 2) {
       Open-ExistingStudyTrack -Port $port
     }
   }
@@ -271,8 +288,8 @@ try {
   $stdoutLog = Join-Path $StateDir 'server.stdout.log'
   $stderrLog = Join-Path $StateDir 'server.stderr.log'
   try {
-    [System.IO.File]::WriteAllText($stdoutLog, '', $Utf8NoBom)
-    [System.IO.File]::WriteAllText($stderrLog, '', $Utf8NoBom)
+    Reset-LogFile -Path $stdoutLog
+    Reset-LogFile -Path $stderrLog
   } catch {
     Fail "No se pudieron preparar los registros del servidor: $($_.Exception.Message)"
   }
@@ -282,12 +299,12 @@ try {
   $env:STUDYTRACK_DEMO = 'false'
   $env:STUDYTRACK_DATA_DIR = $DataDir
   Write-Log "Datos locales: $DataDir"
-  Write-Log "Variables: HOST=127.0.0.1, PORT=$selectedPort, STUDYTRACK_DEMO=false."
+  Write-Log "Variables: HOST=127.0.0.1, PORT=$selectedPort, STUDYTRACK_DEMO=false, max-old-space-size=192."
 
   $serverProcess = $null
   try {
     $serverProcess = Start-Process -FilePath $nodePath `
-      -ArgumentList @('backend\src\server.js') `
+      -ArgumentList @('--max-old-space-size=192', 'backend\src\server.js') `
       -WorkingDirectory $RepoRoot `
       -WindowStyle Hidden `
       -RedirectStandardOutput $stdoutLog `
@@ -300,9 +317,16 @@ try {
     Fail 'No se pudo iniciar el proceso del servidor.'
   }
 
-  try {
-    $startedAt = $serverProcess.StartTime
-  } catch {
+  $startedAt = $null
+  for ($attempt = 1; $attempt -le 3 -and $null -eq $startedAt; $attempt++) {
+    try {
+      $serverProcess.Refresh()
+      $startedAt = $serverProcess.StartTime
+    } catch {
+      Start-Sleep -Milliseconds 200
+    }
+  }
+  if ($null -eq $startedAt) {
     $startedAt = Get-Date
     Write-Log 'No se pudo leer la hora de inicio del proceso; se usa la hora actual.'
   }
@@ -313,11 +337,11 @@ try {
     Fail "No se pudo guardar el estado del lanzador: $($_.Exception.Message)"
   }
 
-  $deadline = (Get-Date).AddSeconds(20)
+  $deadline = (Get-Date).AddSeconds(40)
   $healthy = $false
   while ((Get-Date) -lt $deadline) {
     if ($serverProcess.HasExited) { break }
-    if (Get-StudyTrackHealth -Port $selectedPort -TimeoutMs 1000) {
+    if (Get-StudyTrackHealth -Port $selectedPort -TimeoutMs 2500 -Attempts 1) {
       $healthy = $true
       break
     }
@@ -344,7 +368,7 @@ try {
     }
     if ($stdoutText) { Write-Log "Salida del servidor: $stdoutText" }
     if ($stderrText) { Write-Log "Errores del servidor: $stderrText" }
-    Fail "El servidor no respondió como StudyTrack en el puerto $selectedPort en 20 segundos$exitCodeText. Se ha detenido el proceso y se ha limpiado el estado."
+    Fail "El servidor no respondió como StudyTrack en el puerto $selectedPort en 40 segundos$exitCodeText. Se ha detenido el proceso y se ha limpiado el estado."
   }
 
   if ($stdoutText) { Write-Log "Salida del servidor: $stdoutText" }

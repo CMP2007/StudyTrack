@@ -84,32 +84,35 @@ function Test-PortOwnedByProcess {
 function Test-StudyTrackHealth {
   param(
     [int]$Port,
-    [int]$TimeoutMs = 1500
+    [int]$TimeoutMs = 3000,
+    [int]$Attempts = 3
   )
-  try {
-    $request = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$Port/api/health")
-    $request.Method = 'GET'
-    $request.Timeout = $TimeoutMs
-    $request.ReadWriteTimeout = $TimeoutMs
-    $request.Proxy = $null
-    $response = $request.GetResponse()
+  for ($attempt = 1; $attempt -le $Attempts; $attempt++) {
     try {
-      if ([int]$response.StatusCode -ne 200) { return $false }
-      $stream = $response.GetResponseStream()
-      $reader = New-Object System.IO.StreamReader($stream)
+      $request = [System.Net.HttpWebRequest]::Create("http://127.0.0.1:$Port/api/health")
+      $request.Method = 'GET'
+      $request.Timeout = $TimeoutMs
+      $request.ReadWriteTimeout = $TimeoutMs
+      $request.Proxy = $null
+      $response = $request.GetResponse()
       try {
-        $body = $reader.ReadToEnd()
+        if ([int]$response.StatusCode -ne 200) { return $false }
+        $stream = $response.GetResponseStream()
+        $reader = New-Object System.IO.StreamReader($stream)
+        try {
+          $body = $reader.ReadToEnd()
+        } finally {
+          $reader.Dispose()
+        }
+        $json = $body | ConvertFrom-Json
+        if ($json.status -eq 'ok' -and $json.app -eq 'StudyTrack') { return $true }
       } finally {
-        $reader.Dispose()
+        $response.Dispose()
       }
-      $json = $body | ConvertFrom-Json
-      return ($json.status -eq 'ok' -and $json.app -eq 'StudyTrack')
-    } finally {
-      $response.Dispose()
-    }
-  } catch {
-    return $false
+    } catch { }
+    if ($attempt -lt $Attempts) { Start-Sleep -Milliseconds 500 }
   }
+  return $false
 }
 
 function Test-PortFree {
@@ -179,7 +182,7 @@ try {
   }
 
   $actualStart = $process.StartTime.ToUniversalTime()
-  if ([Math]::Abs(($actualStart - $storedStart).TotalSeconds) -gt 2) {
+  if ([Math]::Abs(($actualStart - $storedStart).TotalSeconds) -gt 5) {
     Clear-State
     Fail "El PID $($state.pid) pertenece a otro proceso (hora de inicio distinta); no se detiene y se limpia el estado caducado."
   }
@@ -202,7 +205,7 @@ try {
     Fail "No se pudo detener el proceso $($state.pid): $($_.Exception.Message)"
   }
 
-  $deadline = (Get-Date).AddSeconds(5)
+  $deadline = (Get-Date).AddSeconds(15)
   $stopped = $false
   while ((Get-Date) -lt $deadline) {
     $remaining = Get-Process -Id $state.pid -ErrorAction SilentlyContinue
@@ -210,7 +213,7 @@ try {
       $stopped = $true
       break
     }
-    Start-Sleep -Milliseconds 200
+    Start-Sleep -Milliseconds 250
   }
 
   if (-not $stopped) {

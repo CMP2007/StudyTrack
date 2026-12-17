@@ -60,6 +60,12 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - RF-22: SI falla la escritura de la configuración inicial de los datos de ejemplo, ENTONCES EL SISTEMA no deja clases escritas sin esa configuración y permite reintentar la siembra en el siguiente arranque.
 - RF-23: SI el estado guardado del lanzador apunta a un proceso que ya no es StudyTrack, ENTONCES la acción no detiene ese proceso, informa del estado caducado y limpia el estado guardado.
 - RF-24: SI el arranque local falla, ENTONCES la acción deja un registro claro del motivo y muestra un aviso visible, sin fallar en silencio.
+- RF-25: CUANDO el mantenedor ejecuta el acceso directo único (`studytrack.vbs`), EL SISTEMA alterna: si hay un servidor local en marcha reconocido por el estado guardado y `/api/health`, pide confirmación antes de detenerlo y solo lo detiene si se confirma (con «No» como opción predeterminada); en caso contrario, lo inicia.
+- RF-26: CUANDO el mantenedor ejecuta el script de instalación (`install.vbs`), EL SISTEMA comprueba Node y npm, ejecuta `npm ci` y `npm run build`, registra la salida y avisa del resultado o del fallo.
+- RF-27: BAJO carga alta de CPU o memoria, EL SISTEMA reintenta las comprobaciones de salud con márgenes amplios, tolera hasta 5 s de diferencia en la hora de inicio y espera hasta 15 s a que el proceso detenido libere el puerto.
+- RF-28: AL iniciar el servidor local, EL SISTEMA rota los logs a `.prev.log` y arranca Node con `--max-old-space-size=192`.
+- RF-29: MIENTRAS el lanzador local inicia o detiene StudyTrack, EL SISTEMA muestra un indicador visual de progreso hasta que la operación termina, sin añadir dependencias.
+- RF-30: SI se ejecuta el lanzador local mientras otra operación de inicio o parada sigue en curso, ENTONCES EL SISTEMA avisa de que hay que esperar y no inicia otro servidor, no detiene el proceso en curso ni modifica el estado guardado.
 
 ## Requisitos no funcionales
 
@@ -92,6 +98,8 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - El PID guardado fue reutilizado por otro proceso.
 - El arranque local falla antes de escribir el log o durante la espera de la salud.
 - Se intenta detener la aplicación local cuando no está en marcha.
+- Se cancela la confirmación de detener la aplicación local.
+- Se ejecuta el lanzador una segunda vez mientras la primera operación de inicio o parada sigue en curso.
 - Node no está disponible en el equipo local.
 - La ruta del proyecto local contiene espacios.
 - El demo se reinicia, se redespliega o se duerme y pierde los cambios de los visitantes.
@@ -118,6 +126,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - RF-1 a RF-10, RF-18 y RF-19 a RF-22 cubiertos por tests automatizados, incluido un test de humo del arranque de producción.
 - La semilla contiene entre 15 y 20 clases en total y sigue cubriendo todos los periodos.
 - RF-12 a RF-17 y RF-23 a RF-24 comprobados con una lista manual en el equipo local.
+- RF-25 a RF-30 comprobados con la lista manual del lanzador en Windows: alternancia, confirmación al detener, cancelación, indicador de inicio y parada y bloqueo ante un segundo lanzamiento.
 - `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e` en verde desde la raíz y en la CI.
 - La demo pública abre poblada salvo que falle la semilla (RF-10), permite interactuar y conserva el comportamiento de la aplicación.
 - El modo de desarrollo actual sigue funcionando sin cambios.
@@ -139,6 +148,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - Para considerar disponible la interfaz basta con que exista `index.html`; si falta un asset se responde 404.
 - La concurrencia entre visitantes queda documentada como «última escritura gana»; el lanzador comprueba también la versión mínima de Node.
 - La comprobación de salud del lanzador valida el cuerpo `{ status: 'ok', app: 'StudyTrack' }` y comprueba si el puerto está ocupado antes de arrancar.
+- Ajuste del 2026-12-17: `studytrack.vbs` pasa a alternar inicio y parada mediante `toggle.ps1`; se añade `install.vbs` con `install.ps1` para `npm ci` y `npm run build`; `start.ps1`/`stop.ps1` amplían timeouts, reintentos y espera de parada, toleran 5 s en `startedAt`; los logs se rotan a `.prev.log` y Node arranca con `--max-old-space-size=192`. `stop.vbs` se mantiene como parada explícita opcional.
 - Verificación: test de humo automatizado del arranque de producción en `npm test` (sin navegador, build real ni red externa), `npm run build` añadido a la CI, y Render y el lanzador de Windows con lista manual.
 - El lanzador local usa 27431 como puerto preferido y 27432–27435 como reserva; guarda PID, puerto y hora de inicio en `%LOCALAPPDATA%\StudyTrack\` y los limpia al detener. Si usa un puerto distinto, el `localStorage` del navegador (cronómetro y periodo) empieza de cero en ese origen, pero los datos de la aplicación se conservan.
 - El lanzador escribe un log claro y muestra un aviso visible si falla; antes de detener un proceso verifica que sea `node.exe`, que ejecute `backend\src\server.js`, que sea el mismo proceso por su hora de inicio y que el puerto le pertenezca.

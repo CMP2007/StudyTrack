@@ -5,8 +5,8 @@ Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 
 scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
-psScript = fso.BuildPath(scriptDir, "stop.ps1")
-command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File """ & psScript & """"
+psScript = fso.BuildPath(scriptDir, "toggle.ps1")
+command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File """ & psScript & """ -StopOnly"
 
 On Error Resume Next
 exitCode = shell.Run(command, 0, True)

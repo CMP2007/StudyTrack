@@ -8,34 +8,51 @@ Usa PowerShell y VBScript incluidos en Windows; no añade dependencias.
 - Windows 10 u 11 con Windows PowerShell 5.1.
 - **Node.js 22.12.0 o superior** en el `PATH` (recomendada 22.22.2, la de `.node-version`;
   también es válida la 24 LTS). Si falta o es anterior, el lanzador lo indica y no arranca.
-- Haber instalado dependencias y construido la interfaz **una vez** (o tras cambiar código) desde
-  la raíz del repositorio. El lanzador no reconstruye automáticamente:
-
-  ```powershell
-  npm ci
-  npm run build
-  ```
-
-  Sin `frontend\dist\index.html` avisa con un error explícito y no arranca.
+- Dependencias instaladas y frontend construido. El script **Instalar** (`install.vbs`) ejecuta
+  `npm ci` y `npm run build` en la raíz del repositorio. Sin `frontend\dist\index.html` el
+  arranque avisa con un error explícito y no arranca.
 
 ## Instalación y accesos directos
 
-1. Crea un acceso directo en el Escritorio o en Inicio apuntando a
-   `scripts\local\studytrack.vbs` (Inicio) y otro a `scripts\local\stop.vbs` (Detener).
-2. Opcionalmente fija ambos accesos directos a la barra de tareas o al menú Inicio.
+1. Haz doble clic en `scripts\local\install.vbs` cada vez que instales el proyecto o cambies
+   código que afecte al frontend. Ejecuta `npm ci` y `npm run build`, guarda el resultado en
+   `%LOCALAPPDATA%\StudyTrack\install.log` y avisa al terminar o si falla. También puedes hacerlo a
+   mano desde la raíz:
+
+   ```powershell
+   npm ci
+   npm run build
+   ```
+
+2. Crea **un único acceso directo** en el Escritorio o en Inicio apuntando a
+   `scripts\local\studytrack.vbs`. Ese acceso directo **alterna** entre iniciar y detener la
+   aplicación según su estado. Opcionalmente puedes crear otro a `scripts\local\stop.vbs` para
+   forzar la detención.
 
 No crea ni modifica accesos directos por sí solo. Funciona con rutas que contienen espacios.
 
 ## Uso
 
-- **Inicio** (`studytrack.vbs`): comprueba Node y el build, busca servidores de StudyTrack ya
-  activos, elige un puerto libre, arranca `backend\src\server.js` oculto, espera la salud y abre el
-  navegador en `http://127.0.0.1:<puerto>`. Sin ventana ni consola.
-- **Detener** (`stop.vbs`): detiene el servidor comprobando antes que el proceso guardado es
+- **Alternar** (`studytrack.vbs` → `toggle.ps1`): si StudyTrack está en marcha según
+  `state.json` y `/api/health`, pide confirmación antes de detenerla; en cualquier otro caso
+  ejecuta el arranque. Durante el arranque y la parada muestra una ventana pequeña con barra de
+  progreso («Iniciando StudyTrack…» / «Deteniendo StudyTrack…»).
+- **Confirmación al detener**: el diálogo indica el puerto en marcha y tiene **No** como opción
+  predeterminada. Si se cancela, no se toca el servidor.
+- **Un solo lanzamiento a la vez**: un mutex de Windows impide que un segundo doble clic durante
+  un inicio o una parada ejecute otro proceso. Muestra un aviso para esperar y no modifica el
+  estado ni arranca un segundo servidor.
+- **Arrancar** (`start.ps1`): comprueba Node y el build, busca servidores de StudyTrack ya
+  activos, elige un puerto libre, arranca `backend\src\server.js` oculto, espera la salud y abre
+  el navegador en `http://127.0.0.1:<puerto>`. Sin consola.
+- **Detener** (`stop.ps1`): detiene el servidor comprobando antes que el proceso guardado es
   realmente StudyTrack, libera el puerto y limpia el estado. Si no está en marcha, lo registra y
-  termina sin hacer nada.
-- Los `.vbs` muestran un aviso visible si el arranque o la detención fallan, además de escribir el
-  motivo en el registro.
+  termina sin hacer nada. `stop.vbs` usa el mismo flujo de confirmación e indicador mediante
+  `toggle.ps1 -StopOnly`; si la aplicación no está en marcha, no muestra indicador y deja el
+  resultado en el registro.
+- Los `.vbs` muestran un aviso visible si el arranque, la detención o la instalación fallan,
+  además de escribir el motivo en el registro. El indicador visual usa Windows Forms incluido en
+  Windows; no añade dependencias.
 
 ### Puertos
 
@@ -57,6 +74,8 @@ No crea ni modifica accesos directos por sí solo. Funciona con rutas que contie
 - El lanzador fija `HOST=127.0.0.1` y `STUDYTRACK_DEMO=false`: escucha solo en loopback y nunca
   carga la semilla automáticamente en local. Si no hay clases, la aplicación ofrece cargarlas y
   solo las escribe si lo aceptas.
+- El servidor se lanza con `--max-old-space-size=192` para acotar el heap de V8 en equipos con
+  poca memoria.
 - Para cambiar de datos, copia o restaura los JSON de esa carpeta con la aplicación detenida.
 
 ### Estado, registro y problemas
@@ -67,23 +86,37 @@ En `%LOCALAPPDATA%\StudyTrack\`:
   inicio del proceso en UTC y sirve para detectar un PID reutilizado.
 - `studytrack.log`: registro de cada arranque con versión de Node, puerto elegido, salida del
   servidor, resultado de la salud y errores claros.
-- `server.stdout.log` y `server.stderr.log`: salida del proceso `node`.
+- `studytrack.prev.log`: copia del registro de la ejecución anterior, si tenía contenido.
+- `server.stdout.log` y `server.stderr.log`: salida del proceso `node`; se rotan a
+  `server.stdout.prev.log` y `server.stderr.prev.log` al arrancar.
+- `install.log` e `install.prev.log`: salida de `install.vbs` (`npm ci` y `npm run build`).
 - `data\`: los JSON de la aplicación.
 
+Los registros se rotan al iniciar (se conserva como `.prev.log` la última ejecución), así que no
+crecen indefinidamente entre arranques. Durante una ejecución muy larga el tamaño depende de las
+peticiones registradas por el servidor.
+
 `stop.ps1` solo detiene el proceso si el PID existe, es `node.exe`, su línea de comandos contiene
-`backend\src\server.js`, la hora de inicio coincide con `startedAt` (tolerancia de 2 s), el puerto
-guardado le pertenece y `/api/health` responde `{ status: 'ok', app: 'StudyTrack' }`. Si algo no
-coincide, **no** mata el proceso, informa, limpia el estado caducado y muestra un aviso visible.
+`backend\src\server.js`, la hora de inicio coincide con `startedAt` (tolerancia de 5 s), el puerto
+guardado le pertenece y `/api/health` responde `{ status: 'ok', app: 'StudyTrack' }`. La
+comprobación de salud se reintenta hasta 3 veces con espera de 3 s por intento para tolerar
+equipos saturados. Si algo no coincide, **no** mata el proceso, informa, limpia el estado
+caducado y muestra un aviso visible.
 
 Problemas frecuentes:
 
-- **Node no disponible o antiguo:** aparece un aviso y el motivo en `studytrack.log`. Instala Node
-  22.12.0 o superior y comprueba `node -v`.
-- **Falta el build:** ejecuta `npm ci` y `npm run build` en la raíz del repositorio.
+- **Node no disponible o antiguo:** aparece un aviso y el motivo en `studytrack.log` o
+  `install.log`. Instala Node 22.12.0 o superior y comprueba `node -v`.
+- **Falta el build:** ejecuta `install.vbs` (o `npm ci` y `npm run build` en la raíz).
 - **Todos los puertos ocupados (27431–27435):** cierra el proceso que los esté usando; el lanzador
   no lo mata.
 - **Estado caducado o PID ajeno:** `stop.ps1` no detiene ese proceso, avisa y borra `state.json`.
   La siguiente ejecución de `start.ps1` puede sobrescribir el estado si arranca.
 - **El arranque falla sin ventana:** el aviso del `.vbs` y `studytrack.log` indican la causa; las
   salidas del servidor también se guardan en `server.stdout.log` y `server.stderr.log`.
-- **Cambios en el código no aparecen:** reconstruye con `npm run build` y detén y vuelve a iniciar.
+- **Cambios en el código no aparecen:** ejecuta `install.vbs` y vuelve a alternar con
+  `studytrack.vbs`.
+- **Segundo doble clic durante el inicio o la parada:** aparece un aviso para esperar; no se
+  lanza otro servidor ni se modifica el estado. Espera a que termine la operación en curso.
+- **Cancelar la detención:** si se pulsa **No** en la confirmación, el servidor sigue en marcha
+  y no se modifica nada.
