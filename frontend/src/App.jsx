@@ -33,7 +33,7 @@ function App() {
   } = useSessionMutations();
   const {
     timer,
-    displaySeconds,
+    getElapsedSeconds,
     dialog,
     draft,
     restoreNotice,
@@ -180,7 +180,7 @@ function App() {
       {timer && (
         <LiveTimerCard
           timer={timer}
-          displaySeconds={displaySeconds}
+          getElapsedSeconds={getElapsedSeconds}
           restoreNotice={restoreNotice}
           maxNotice={maxNotice}
           minimumNotice={minimumNotice}

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { formatTimer, isBelowMinimum, proposedMinutes } from './liveTimer.js';
 import { useAnchoredPosition } from './useAnchoredPosition.js';
+import { useLiveClock } from './useLiveClock.js';
 import { useThemes } from '../themes/useThemes.js';
 
 const STATUS_TEXT = {
@@ -17,7 +18,7 @@ const STATUS_TEXT = {
  */
 function LiveTimerCard({
   timer,
-  displaySeconds,
+  getElapsedSeconds,
   restoreNotice = '',
   maxNotice = '',
   minimumNotice = '',
@@ -34,6 +35,7 @@ function LiveTimerCard({
   const cardRef = useRef(null);
   const controlsId = useId();
   const anchorStyle = useAnchoredPosition(anchorRef, cardRef);
+  const displaySeconds = useLiveClock(getElapsedSeconds, timer.status === 'running');
 
   useEffect(() => {
     if (restoreNotice || maxNotice || keepExpanded) setExpanded(true);

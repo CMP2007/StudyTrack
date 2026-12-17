@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { NOTES_MAX } from 'domain-constants';
 import { todayString } from '../utils/date.js';
 import {
+  HIDDEN_TICK_MS,
   MAX_SECONDS,
+  VISIBLE_TICK_MS,
   elapsedSeconds,
   isBelowMinimum,
   proposedMinutes,
@@ -19,9 +21,6 @@ export const RESTORE_NOTICE =
 export const MAX_NOTICE = 'Se ha alcanzado el máximo de 23:59. Finaliza la clase.';
 export const MINIMUM_NOTICE = 'La clase debe durar al menos 15 minutos.';
 
-const VISIBLE_TICK_MS = 1000;
-const HIDDEN_TICK_MS = 60000;
-
 /** Lee el estado inicial una sola vez y normaliza el cronómetro guardado. */
 function initialTimerState() {
   const storage = defaultStorage();
@@ -29,7 +28,6 @@ function initialTimerState() {
   const empty = {
     storage,
     timer: null,
-    displaySeconds: 0,
     restoreNotice: '',
     maxNotice: '',
     storageWarning: false,
@@ -48,7 +46,6 @@ function initialTimerState() {
       status: stored.status === 'running' ? 'paused' : stored.status,
       baseSeconds: stored.accumulatedSeconds,
     },
-    displaySeconds: stored.accumulatedSeconds,
     restoreNotice: stored.status === 'running' ? RESTORE_NOTICE : '',
     maxNotice: stored.status === 'stopped' ? MAX_NOTICE : '',
     storageWarning: false,
@@ -71,7 +68,6 @@ export function useLiveTimer() {
 
   const [timer, setTimer] = useState(initial.timer);
   const timerRef = useRef(initial.timer);
-  const [displaySeconds, setDisplaySeconds] = useState(initial.displaySeconds);
   const [dialog, setDialog] = useState(null);
   const [draft, setDraft] = useState(null);
   const [restoreNotice, setRestoreNotice] = useState(initial.restoreNotice);
@@ -123,7 +119,6 @@ export function useLiveTimer() {
     runStartedAtRef.current = null;
     const next = { ...current, status: 'stopped', baseSeconds: MAX_SECONDS };
     applyTimer(next);
-    setDisplaySeconds(MAX_SECONDS);
     setMaxNotice(MAX_NOTICE);
     persist(next, MAX_SECONDS);
   }, [applyTimer, persist]);
@@ -136,7 +131,6 @@ export function useLiveTimer() {
       const next = { ...current, status, baseSeconds: seconds };
       runStartedAtRef.current = status === 'running' ? Date.now() : null;
       applyTimer(next);
-      setDisplaySeconds(seconds);
       persist(next, seconds);
     },
     [applyTimer, persist],
@@ -147,7 +141,6 @@ export function useLiveTimer() {
     if (!current || current.status !== 'running') return;
 
     const seconds = currentSeconds();
-    setDisplaySeconds(seconds);
     if (seconds >= MAX_SECONDS) {
       stopAtMax();
       return;
@@ -179,7 +172,6 @@ export function useLiveTimer() {
         stopAtMax();
         return;
       }
-      setDisplaySeconds(seconds);
       persist(current, seconds);
     }
 
@@ -218,7 +210,6 @@ export function useLiveTimer() {
 
       runStartedAtRef.current = Date.now();
       applyTimer(next);
-      setDisplaySeconds(0);
       setRestoreNotice('');
       setMaxNotice('');
       setMinimumNotice('');
@@ -256,7 +247,6 @@ export function useLiveTimer() {
       const next = { ...current, status: 'paused', baseSeconds: seconds };
       runStartedAtRef.current = null;
       applyTimer(next);
-      setDisplaySeconds(seconds);
       persist(next, seconds);
       setDialog(kind);
     },
@@ -305,7 +295,6 @@ export function useLiveTimer() {
     runStartedAtRef.current = null;
     previousStatusRef.current = null;
     applyTimer(null);
-    setDisplaySeconds(0);
     setDialog(null);
     setDraft(null);
     setRestoreNotice('');
@@ -316,7 +305,7 @@ export function useLiveTimer() {
 
   return {
     timer,
-    displaySeconds,
+    getElapsedSeconds: currentSeconds,
     dialog,
     draft,
     restoreNotice,

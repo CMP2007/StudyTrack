@@ -5,6 +5,10 @@ import { isValidDateString } from 'domain-dates';
 /** Tiempo máximo del cronómetro: 23:59:00 (1439 minutos). */
 export const MAX_SECONDS = DURATION_MAX * 60;
 
+/** Periodo de actualización y guardado según la visibilidad de la página. */
+export const VISIBLE_TICK_MS = 1000;
+export const HIDDEN_TICK_MS = 60000;
+
 const pad = (value) => String(value).padStart(2, '0');
 
 /**

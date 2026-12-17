@@ -78,7 +78,6 @@ timer = null | {
   status: 'running' | 'paused' | 'stopped',
   baseSeconds
 }
-displaySeconds
 dialog = null | 'discard' | 'final'
 draft = null | { themeId, date, durationMinutes, notes }
 restoreNotice
@@ -87,7 +86,7 @@ minimumNotice
 storageWarning
 ```
 
-`baseSeconds` es el tiempo acumulado en la última transición. Mientras está en marcha, el tiempo mostrado se calcula con `baseSeconds + floor((Date.now() - runStartedAt) / 1000)` y se recorta a `MAX_SECONDS`.
+`baseSeconds` es el tiempo acumulado en la última transición. Mientras está en marcha, el tiempo mostrado se calcula con `baseSeconds + floor((Date.now() - runStartedAt) / 1000)` y se recorta a `MAX_SECONDS`. El segundo mostrado no vive en `useLiveTimer`: lo mantiene `useLiveClock` dentro de `LiveTimerCard` para que un tick no vuelva a renderizar `App` (ver sección 13).
 
 ```text
 currentSeconds():
@@ -97,7 +96,6 @@ currentSeconds():
 
 tick():
   segundos = currentSeconds()
-  displaySeconds = segundos
   persistir('running', segundos)
   si segundos >= MAX_SECONDS: detenerEnMaximo()
 
@@ -136,7 +134,7 @@ finalizar():
 Detalles obligatorios:
 
 - `start({ themeId, notes })` fija `startedOn = todayString()` (fecha local del momento de inicio), guarda el estado como `'running'` con `baseSeconds = 0` y arranca el intervalo. Esa fecha es la que se propone en el formulario final y la que el usuario puede cambiar (RF-25).
-- Con `status === 'running'` hay un único temporizador cuyo periodo depende de la visibilidad: 1000 ms con la página visible (actualiza `displaySeconds` y guarda) y 60000 ms con la página oculta (solo guarda el tiempo real calculado desde `Date.now()`). El cambio de visibilidad recrea el temporizador; el periodo de 60 s es un objetivo, porque el navegador puede frenar los temporizadores en segundo plano. Si un tick detecta el máximo, pasa a `'stopped'` en memoria, guarda el estado como pausa en el máximo (86340), muestra el aviso y deja de contar.
+- Con `status === 'running'` hay dos temporizadores con el mismo periodo según la visibilidad: 1000 ms con la página visible y 60000 ms con la página oculta. El de `useLiveTimer` solo guarda el tiempo real calculado desde `Date.now()` (y detiene al alcanzar el máximo); el de `useLiveClock` actualiza el segundo mostrado dentro de `LiveTimerCard`. El cambio de visibilidad recrea ambos; el periodo de 60 s es un objetivo, porque el navegador puede frenar los temporizadores en segundo plano. Si un tick detecta el máximo, pasa a `'stopped'` en memoria, guarda el estado como pausa en el máximo (86340), muestra el aviso y deja de contar.
 - `visibilitychange`, `freeze` (si el navegador lo emite) y `pagehide` guardan el estado actual. Al ocultar se guarda de inmediato; al volver a `visible`, se recalcula el tiempo real, se guarda y se recupera el intervalo de 1 s. No se depende de que el navegador haya ejecutado todos los ticks ocultos.
 - `start`, `pause`, `resume`, `requestFinalize`, `requestDiscard`, `cancelDialog`, `confirmDiscard` y `completeFinalize` se memoizan con `useCallback` y leen el estado desde refs. Así el efecto de navegación de `App` no se dispara en cada tick y no cierra diálogos por accidente.
 - Si `saveTimer` falla, se activa `storageWarning` una vez y el cronómetro sigue en memoria (RF-19).
@@ -293,13 +291,23 @@ Delta sobre el cronómetro ya implementado:
 - `MEMORY.md`: entrada de cierre con decisiones y aprendizajes.
 - `DEUDA_TECNICA.md` es un registro histórico cerrado: no se añaden ítems nuevos salvo que aparezca deuda real; el alcance del cronómetro no la genera.
 
+### 13. Aislamiento del reloj respecto de `App` (2026-12-17)
+
+Ajuste de rendimiento sin cambio observable en la API, el modelo, la persistencia ni las reglas del cronómetro:
+
+- `useLiveTimer` deja de mantener `displaySeconds` y no llama a `setState` en los ticks periódicos; solo persiste el estado (y pasa a detenido al alcanzar el máximo). Se conserva el guardado cada segundo visible y cada minuto oculto de RF-19.
+- El nuevo `useLiveClock.js` mantiene el segundo mostrado dentro de `LiveTimerCard`, con temporizador de 1 s visible / 60 s oculto, escucha de `visibilitychange` y lectura directa de `getElapsedSeconds` cuando el cronómetro está en pausa o detenido. Así el tick solo vuelve a renderizar la tarjeta y no el árbol completo de `App`.
+- `LiveTimerCard` recibe `getElapsedSeconds` en lugar de `displaySeconds`; `App` no cambia de comportamiento.
+- Tests: `useLiveTimer.test.jsx` comprueba que dos ticks con el cronómetro en marcha no han vuelto a renderizar el componente y que se guarda cada segundo; los tests existentes de tarjeta, flujo y visibilidad se mantienen en verde. `npm test`, `npm run lint` y `npm run build` pasan.
+
 ## Archivos afectados
 
 | Archivo | Cambio |
 |---|---|
 | `frontend/src/live/liveTimer.js` | Nuevo. Constantes, formato, redondeo, cálculo por timestamps y validación del estado guardado. |
 | `frontend/src/live/liveTimerStorage.js` | Nuevo. Lectura, escritura y borrado de `localStorage` con almacén inyectable y errores tolerados. |
-| `frontend/src/live/useLiveTimer.js` | Nuevo. Máquina de estados, intervalo, eventos de visibilidad, diálogos y persistencia. |
+| `frontend/src/live/useLiveTimer.js` | Nuevo. Máquina de estados, intervalo de persistencia, eventos de visibilidad, diálogos y guardado; sin estado del segundo mostrado. |
+| `frontend/src/live/useLiveClock.js` | Nuevo. Reloj local de la tarjeta (1 s visible / 60 s oculto) para que el tick no re-renderice `App`. |
 | `frontend/src/live/LiveSessionStartForm.jsx` | Nuevo. Modal de temática + nota para iniciar el cronómetro. |
 | `frontend/src/live/LiveTimerCard.jsx` | Nuevo. Tarjeta flotante apaisada, expandible con toda la superficie salvo controles, cierre al perder el foco o al pulsar fuera, reloj, estado, umbral y controles. |
 | `frontend/src/sessions/SessionForm.jsx` | Extender con `initialValues`, `durationLocked` y `title`; conservar el comportamiento actual. |
@@ -331,7 +339,7 @@ Delta sobre el cronómetro ya implementado:
 - **Reutilizar `SessionForm` para el formulario final.** Garantiza las mismas validaciones, mensajes, asociación de errores, alta inline y tratamiento del fallo del servidor sin duplicar reglas. Alternativa descartada: un formulario final propio, que tendería a divergir del manual.
 - **Formulario inicial independiente.** Solo tiene temática y nota; forzar tres modos en `SessionForm` añadiría condicionales y riesgo de regresión en el formulario manual. Alternativa descartada: un único formulario con modos `manual`/`inicio`/`final`.
 - **El borrador final es estado del hook y se pasa por referencia estable.** Evita que el efecto de `SessionForm` reinicie los cambios del usuario en cada render. Alternativa descartada: construir el objeto en línea en `App`.
-- **Un único temporizador con periodo según visibilidad: 1 s visible y 60 s oculto.** Con la página visible se cumple la actualización y el guardado por segundo; con la página oculta se reduce la pérdida ante un apagón a como máximo el último minuto, sin escribir cada segundo en balde porque el navegador lo frena igual. Se guarda además en las transiciones y al ocultar/congelar/cerrar. Alternativa descartada: guardar cada segundo también con la página oculta, que el navegador espacia de todos modos y solo añade escrituras; alternativa descartada: 15 s ocultos, que en la práctica el frenado del navegador redondea a ~1 min.
+- **Dos temporizadores con periodo según visibilidad: 1 s visible y 60 s oculto.** El de `useLiveTimer` guarda y el de `useLiveClock` actualiza la tarjeta. Con la página visible se cumple la actualización y el guardado por segundo sin re-renderizar `App`; con la página oculta se reduce la pérdida ante un apagón a como máximo el último minuto, sin escribir cada segundo en balde porque el navegador lo frena igual. Se guarda además en las transiciones y al ocultar/congelar/cerrar. Alternativa descartada: guardar cada segundo también con la página oculta, que el navegador espacia de todos modos y solo añade escrituras; alternativa descartada: 15 s ocultos, que en la práctica el frenado del navegador redondea a ~1 min. Alternativa descartada: un solo temporizador con estado del reloj en `App`, que re-renderiza todo el árbol cada segundo.
 - **Tarjeta montada en `App`, fuera del flujo.** `App` es el único lugar siempre montado y visible en todas las pestañas, y el panel fuera del flujo no ocupa espacio en la cabecera ni en el contenido. Alternativa descartada: colocarla dentro de una vista, donde se desmontaría al navegar.
 - **Temática resuelta desde el catálogo, no guardada como nombre.** Así el renombrado se refleja y una temática eliminada se detecta. Alternativa descartada: persistir `themeName`, que quedaría obsoleto.
 - **Estilo digital con CSS y fuentes del sistema.** Cumple el aspecto de reloj digital sin dependencias ni fuentes externas. Alternativa descartada: una fuente de siete segmentos, que exigiría un recurso adicional y revisar legibilidad/accesibilidad.

@@ -213,9 +213,17 @@ terminada. La mutación por reversión se comprueba en la verificación detallad
 - Test: RF-30 y NFR de presentación.
 - Hecho cuando: `npm test`, `npm run lint` y `npm run test:e2e` en verde; la tarjeta abierta termina por encima del contenido a 900 px.
 
+## T17 — Reloj fuera de `App` (2026-12-17)
+
+- [x] Quitar `displaySeconds` de `useLiveTimer`: los ticks periódicos solo persisten y comprueban el máximo, sin `setState`. Mantener el guardado cada segundo visible / minuto oculto.
+- [x] Crear `useLiveClock.js` y usarlo en `LiveTimerCard` con `getElapsedSeconds`; el estado del reloj ya no vive en `App`.
+- [x] Añadir el test de que dos ticks con el cronómetro en marcha no re-renderizan al consumidor de `useLiveTimer` y actualizar los tests de tarjeta; los tests de flujo y visibilidad siguen en verde.
+- Test: RF-7, RF-19 y NFR de rendimiento.
+- Hecho cuando: `npm test`, `npm run lint` y `npm run build` pasan; el cronómetro sigue mostrando y guardando cada segundo visible y cada minuto oculto, y `App` no se re-renderiza por el tick.
+
 ## Orden y dependencias
 
-T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10. Delta visual: T11 → T12 → T13 → T14 → T15. Ajuste de anclaje: T16.
+T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10. Delta visual: T11 → T12 → T13 → T14 → T15. Ajuste de anclaje: T16. Ajuste de rendimiento: T17.
 
 T1 es la base pura de todo: T2 y T3 no pueden empezar sin el dominio y la persistencia. T2 y T3
 comparten `useLiveTimer.js`: T3 añade restauración y visibilidad sobre la máquina de T2. T4, T5 y
@@ -224,4 +232,4 @@ de T6. T8 integra T4, T5 y T6 y es requisito de T9. T10 cierra cuando la suite c
 En el delta visual, T11 fija la cabecera antes de sacar la tarjeta del flujo; T12 la compacta y la
 anima; T13 ajusta la interacción y los textos; T14 cierra con E2E, documentación y puerta de calidad.
 T16 sustituye el anclaje fijo por el anclaje al documento y compacta los controles para no tapar el
-filtro de fecha.
+filtro de fecha. T17 saca el reloj de `useLiveTimer`/`App` y mantiene el guardado de RF-19.

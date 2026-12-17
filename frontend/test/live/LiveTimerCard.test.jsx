@@ -20,6 +20,7 @@ const TIMER = {
 };
 
 function renderCard(props = {}) {
+  const { displaySeconds = 0, ...cardProps } = props;
   const handlers = {
     onPause: vi.fn(),
     onResume: vi.fn(),
@@ -29,7 +30,12 @@ function renderCard(props = {}) {
 
   const view = render(
     <DataRefreshProvider>
-      <LiveTimerCard timer={TIMER} displaySeconds={0} {...handlers} {...props} />
+      <LiveTimerCard
+        timer={TIMER}
+        getElapsedSeconds={() => displaySeconds}
+        {...handlers}
+        {...cardProps}
+      />
     </DataRefreshProvider>,
   );
 
@@ -164,7 +170,7 @@ describe('LiveTimerCard · expansión y controles', () => {
       <DataRefreshProvider>
         <LiveTimerCard
           timer={TIMER}
-          displaySeconds={0}
+          getElapsedSeconds={() => 0}
           keepExpanded
           onPause={vi.fn()}
           onResume={vi.fn()}
@@ -261,7 +267,7 @@ describe('LiveTimerCard · avisos', () => {
       <DataRefreshProvider>
         <LiveTimerCard
           timer={TIMER}
-          displaySeconds={0}
+          getElapsedSeconds={() => 0}
           keepExpanded
           onPause={vi.fn()}
           onResume={vi.fn()}

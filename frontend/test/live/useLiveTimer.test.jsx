@@ -8,15 +8,17 @@ import {
 } from '../../src/live/useLiveTimer.js';
 import { MAX_SECONDS, formatTimer } from '../../src/live/liveTimer.js';
 import { STORAGE_KEY } from '../../src/live/liveTimerStorage.js';
+import { useLiveClock } from '../../src/live/useLiveClock.js';
 
 const START = new Date('2026-12-03T10:00:00');
 
 function Harness() {
   const live = useLiveTimer();
+  const seconds = useLiveClock(live.getElapsedSeconds, live.timer?.status === 'running');
 
   return (
     <div>
-      <p data-testid="display">{formatTimer(live.displaySeconds)}</p>
+      <p data-testid="display">{formatTimer(seconds)}</p>
       <p data-testid="status">{live.timer?.status ?? 'none'}</p>
       <p data-testid="dialog">{live.dialog ?? 'none'}</p>
       <p data-testid="draft">{live.draft ? JSON.stringify(live.draft) : 'none'}</p>
@@ -104,6 +106,30 @@ describe('useLiveTimer · marcha, pausa y reanudación', () => {
     expect(screen.getByTestId('display').textContent).toBe('00:00:01');
     advance(2000);
     expect(screen.getByTestId('display').textContent).toBe('00:00:03');
+  });
+
+  it('no vuelve a renderizar el componente en cada tick, aunque guarde cada segundo', () => {
+    let renders = 0;
+
+    function RenderCountHarness() {
+      renders += 1;
+      const live = useLiveTimer();
+      return (
+        <button type="button" onClick={() => live.start({ themeId: 'theme-1', notes: '' })}>
+          start
+        </button>
+      );
+    }
+
+    render(<RenderCountHarness />);
+    fireEvent.click(screen.getByRole('button', { name: 'start' }));
+    const rendersAfterStart = renders;
+
+    advance(1000);
+    advance(1000);
+
+    expect(renders).toBe(rendersAfterStart);
+    expect(stored().accumulatedSeconds).toBe(2);
   });
 
   it('guarda cada segundo mientras está en marcha y visible', () => {
