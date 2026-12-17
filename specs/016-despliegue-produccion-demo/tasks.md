@@ -1,7 +1,7 @@
 # Tasks 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
 
 > Spec: specs/016-despliegue-produccion-demo/spec.md · Plan: specs/016-despliegue-produccion-demo/plan.md
-> Estado: en curso
+> Estado: completada (2026-12-17)
 
 Cada tarea es un cambio pequeño y verificable. El campo «Test» indica qué prueba debe existir
 antes de dar la tarea por hecha; si el test no falla sin el cambio (rojo), la tarea no está
@@ -82,7 +82,7 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 - [x] Documentar en README el despliegue, el arranque en frío, el almacenamiento efímero y la pérdida de datos en reinicio, redeploy y spin-down.
 - [x] Documentar que `fileStore.writeData()` escribe con temporal + `rename` y que los `.tmp` huérfanos no se leen al arrancar.
 - Test: lista manual del despliegue (desplegar desde `main`, `/api/health`, URL poblada, escritura permitida, reinicio/redeploy/spin-down que borra los JSON y semilla que repuebla); no hay test automatizado de la plataforma.
-- Hecho cuando: Render despliega desde `main`, `/api/health` responde, la URL abre poblada y la documentación deja claro que los datos son efímeros. (Archivos y documentación listos el 2026-12-16; pendiente de commit/push y despliegue manual en Render para completar la lista manual.)
+- Hecho cuando: Render despliega desde `main`, `/api/health` responde, la URL abre poblada y la documentación deja claro que los datos son efímeros. (Completado el 2026-12-17: desplegado desde `main`, `/api/health` 200, URL poblada con 17 clases, escritura permitida y reinicio/redeploy/spin-down que repuebla; A4 ya no aplica: 61 `POST` inválidos con `X-Forwarded-For` fijo → 61 × 400, ninguno `429`.)
 
 ## T8 — Lanzador local de Windows
 
@@ -93,26 +93,26 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 - [x] Hacer que `start.ps1` escriba siempre `%LOCALAPPDATA%\StudyTrack\studytrack.log` y que los `.vbs` muestren un aviso visible si el arranque falla.
 - [x] Crear los envoltorios `.vbs` y el README local con requisitos, accesos directos, datos, puertos, estado, logs y problemas.
 - Test: lista manual en Windows (arrancar, reabrir, detener, Node ausente o antiguo, puerto preferido libre, puerto preferido ocupado por otro servicio, StudyTrack en puerto de reserva, estado caducado, PID reutilizado por otro proceso, todos los puertos ocupados, fallo visible en log y ruta con espacios).
-- Hecho cuando: el acceso directo abre la app sin terminal ni WSL, usa los datos locales, resuelve un choque de puerto, no mata un PID ajeno y la parada libera el puerto y limpia el estado. (Scripts y README listos el 2026-12-16; pendiente la lista manual en Windows, que no se puede ejecutar en este entorno Linux.)
+- Hecho cuando: el acceso directo abre la app sin terminal ni WSL, usa los datos locales, resuelve un choque de puerto, no mata un PID ajeno y la parada libera el puerto y limpia el estado. (Completado el 2026-12-17: escenarios 1–15 verificados en Windows, avisos visibles de `studytrack.vbs` y `stop.vbs` confirmados por el mantenedor y copia Windows restaurada sin residuos.)
 
 ## T9 — Documentación y verificación manual
 
 - [x] Actualizar README con demo, modo producción, Render, limitaciones, uso local, datos locales, semilla, almacenamiento efímero, escritura atómica y puertos del lanzador.
 - [x] Actualizar AGENTS con comandos, estructura y variable de demo.
 - [x] Actualizar la regla de siembra en README y AGENTS: solo automáticamente al arrancar con `STUDYTRACK_DEMO` activo y sin clases; en desarrollo y en local nunca de forma automática, y `POST /api/seed` sigue siendo manual.
-- [ ] Ejecutar la verificación manual completa: `dev`, `build` + `start`, demo en Render y lanzador en Windows. (Verificado en local el 2026-12-16: `dev`, `build` + `start` sin demo y demo con almacén temporal; pendientes Render y Windows.)
+- [x] Ejecutar la verificación manual completa: `dev`, `build` + `start`, demo en Render y lanzador en Windows. (Verificado en local el 2026-12-16: `dev`, `build` + `start` sin demo y demo con almacén temporal; Render y Windows cerrados el 2026-12-17.)
 - Test: la lista manual de RF-12 a RF-17 y RF-23 a RF-24, y la comprobación de RF-18.
-- Hecho cuando: la documentación coincide con el comportamiento y todas las comprobaciones pasan. (Documentación actualizada el 2026-12-16; pendiente cerrar la verificación manual en Render y Windows.)
+- Hecho cuando: la documentación coincide con el comportamiento y todas las comprobaciones pasan. (Completado el 2026-12-17: documentación alineada tras retirar el límite de escrituras y verificación manual completa sin bloqueos.)
 
 ## T10 — Cierre
 
-- [x] Ejecutar `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e`. (Hecho el 2026-12-16: 681 frontend + 324 backend + 115 paquetes, lint y build en verde; E2E 35/35.)
-- [ ] Comprobar que la CI en `main` pasa con lint, tests, build y E2E. (Pendiente de commit/push y ejecución en GitHub Actions.)
+- [x] Ejecutar `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e`. (Hecho el 2026-12-16: 681 frontend + 324 backend + 115 paquetes, lint y build en verde; E2E 35/35. Repetido en local y en CI el 2026-12-17 tras retirar el límite: 316 backend, lint, audit 0, build y E2E en verde.)
+- [x] Comprobar que la CI en `main` pasa con lint, tests, build y E2E. (Hecho el 2026-12-17: run 50125299212 de `c63ff2d`, jobs `test` y `e2e` en success; también verde la de `17e179c`.)
 - [x] Hacer mutación por reversión de las reglas automatizadas nuevas (estático, fallback, 503 sin build, arranque, propagación de demo, bandera demo, semilla, periodos, días libres, total 15–20, orden de escritura, configuración no sobrescrita, `applyIfEmpty` y captura de fallo). (Hecho el 2026-12-16: 23 mutaciones detectadas; la propagación de demo en `startServer` destapó un hueco y se cubrió con un test de integración. El límite, la ventana, las lecturas, la purga, el `trust proxy` y el montaje del limitador se verificaron entonces y se retiraron el 2026-12-17.)
-- [ ] Hacer mutación por reversión de PID y log del lanzador local de Windows. (No verificable en este entorno Linux sin PowerShell/Windows; queda junto a la lista manual de T8.)
+- [x] Hacer mutación por reversión de PID y log del lanzador local de Windows. (Hecho el 2026-12-17 desde WSL con PowerShell: mutaciones C1 y C2 detectadas.)
 - [x] Comprobar que `git ls-files backend/data` está vacío y que ningún test escribe en los datos locales. (Hecho el 2026-12-16; `backend/data/*.json` conserva `mtime` y `e2e/.data` no queda como residuo.)
-- [x] Actualizar `MEMORY.md` y, si aplica, `DEUDA_TECNICA.md`. (Hecho el 2026-12-16; `DEUDA_TECNICA.md` no cambia porque no hay deuda nueva que registrar.)
-- [ ] Marcar la spec como implementada y las tareas como completadas. (Pendiente de cerrar la verificación manual en Render y Windows, la CI en `main` y el commit/push; la redacción de RF-5 se corrigió el 2026-12-16.)
+- [x] Actualizar `MEMORY.md` y, si aplica, `DEUDA_TECNICA.md`. (Hecho el 2026-12-16; actualizado el 2026-12-17 con la retirada del límite y el cierre; `DEUDA_TECNICA.md` no cambia porque no hay deuda nueva que registrar.)
+- [x] Marcar la spec como implementada y las tareas como completadas. (Hecho el 2026-12-17; la redacción de RF-5 se corrigió el 2026-12-16 y el alcance se revisó el 2026-12-17 sin límite de escrituras.)
 - Test: matriz RF → test completa y mutaciones detectadas.
 - Hecho cuando: todo está en verde y la verificación de cierre no tiene bloqueantes.
 
@@ -120,4 +120,4 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 
 T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10.
 
-T0 protege los datos antes de tocar código. T1 está hecho. T2 es la base de T3 y T7. T3 crea `startServer` y su test de humo; T5 lo amplía con la siembra demo. T4 define la semilla que usa T5; T5 y T6 deben estar antes de T7 para que el demo arranque poblado y limitado. T8 depende de T2 y T3. T9 y T10 cierran el conjunto.
+T0 protege los datos antes de tocar código. T1 está hecho. T2 es la base de T3 y T7. T3 crea `startServer` y su test de humo; T5 lo amplía con la siembra demo. T4 define la semilla que usa T5; T5 debe estar antes de T7 para que el demo arranque poblado (el límite de T6 se retiró el 2026-12-17). T8 depende de T2 y T3. T9 y T10 cierran el conjunto.

@@ -1,7 +1,7 @@
 # Plan 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
 
 > Spec: specs/016-despliegue-produccion-demo/spec.md
-> Estado: aprobado (2026-12-17)
+> Estado: implementado (2026-12-17)
 
 ## Contexto técnico
 

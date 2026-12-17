@@ -1,7 +1,7 @@
 # Spec 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
 
 > Origen: petición del mantenedor (portafolio y uso diario)
-> Estado: aprobada (2026-12-17)
+> Estado: implementada (2026-12-17)
 
 ## Contexto y objetivo
 
