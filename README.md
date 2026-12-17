@@ -1,6 +1,6 @@
 # StudyTrack
 
-[![CI - Tests y Linter](https://github.com/CMP2007/EduTime/actions/workflows/tests.yml/badge.svg)](https://github.com/CMP2007/EduTime/actions/workflows/tests.yml)
+[![CI - Tests y Linter](https://github.com/CMP2007/StudyTrack/actions/workflows/tests.yml/badge.svg)](https://github.com/CMP2007/StudyTrack/actions/workflows/tests.yml)
 
 Aplicación para el **control de tus horas de estudio**.
 
