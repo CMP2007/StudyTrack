@@ -42,8 +42,9 @@ No crea ni modifica accesos directos por sí solo. Funciona con rutas que contie
 - **Confirmación al detener**: el diálogo indica el puerto en marcha y tiene **No** como opción
   predeterminada. Si se cancela, no se toca el servidor.
 - **Un solo lanzamiento a la vez**: un mutex de Windows impide que un segundo doble clic durante
-  un inicio o una parada ejecute otro proceso. Muestra un aviso breve que se cierra solo para no
-  tapar el indicador en curso y no modifica el estado ni arranca un segundo servidor.
+  un inicio o una parada ejecute otro proceso. Muestra un aviso breve en la esquina inferior
+  derecha que se cierra solo para no tapar el indicador en curso y no modifica el estado ni
+  arranca un segundo servidor.
 - **Arrancar** (`start.ps1`): comprueba Node y el build, busca servidores de StudyTrack ya
   activos (solo consulta la salud en puertos ocupados, no en los libres), elige un puerto libre,
   arranca `backend\src\server.js` oculto, espera la salud y abre el navegador en

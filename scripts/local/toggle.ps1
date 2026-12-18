@@ -44,22 +44,6 @@ function Read-StatePort {
   }
 }
 
-function Test-PortFree {
-  param([int]$Port)
-  $listener = $null
-  try {
-    $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
-    $listener.Start()
-    return $true
-  } catch {
-    return $false
-  } finally {
-    if ($null -ne $listener) {
-      try { $listener.Stop() } catch { }
-    }
-  }
-}
-
 function Test-StudyTrackHealth {
   param(
     [int]$Port,
@@ -188,7 +172,7 @@ try {
     }
 
     $isRunning = $false
-    if ($port -gt 0 -and -not (Test-PortFree -Port $port)) {
+    if ($port -gt 0) {
       $isRunning = Test-StudyTrackHealth -Port $port
     }
 

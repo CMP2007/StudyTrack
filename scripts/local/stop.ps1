@@ -117,6 +117,12 @@ function Test-StudyTrackHealth {
 
 function Test-PortFree {
   param([int]$Port)
+  try {
+    $properties = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties()
+    foreach ($endpoint in $properties.GetActiveTcpListeners()) {
+      if ($endpoint.Port -eq $Port) { return $false }
+    }
+  } catch { }
   $listener = $null
   try {
     $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)

@@ -294,9 +294,10 @@ dependencias ni WSL):
   StudyTrack. De forma opcional, `scripts/local/stop.vbs` fuerza la detención. Al iniciar muestra
   el indicador de progreso desde el primer momento; si ya está en marcha, pide confirmación antes
   de detenerla (con **No** por defecto) y muestra otro indicador mientras se cierra. Un segundo
-  clic durante una operación en curso solo muestra un aviso breve que se cierra solo. El inicio
-  oculto arranca el servidor y abre el navegador; la detención verifica antes que el proceso sea
-  StudyTrack, lo cierra y libera el puerto.
+  clic durante una operación en curso solo muestra un aviso breve en la esquina inferior derecha
+  que se cierra solo. La confirmación de parada se muestra como ventana superior para no quedar
+  detrás del navegador. El inicio oculto arranca el servidor y abre el navegador; la detención
+  verifica antes que el proceso sea StudyTrack, lo cierra y libera el puerto.
 - `scripts/local/install.vbs` ejecuta `npm ci` y `npm run build` con una ventana de progreso
   mientras instala dependencias y construye la interfaz, y avisa al terminar o si falla. Requiere
   Node.js 22.12.0 o superior en el `PATH`. Si cambias el código, vuelve a ejecutarlo y reinicia;

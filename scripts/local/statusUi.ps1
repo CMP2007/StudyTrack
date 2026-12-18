@@ -4,13 +4,20 @@
 }
 
 function New-StatusForm {
-  param([string]$Message)
+  param(
+    [string]$Message,
+    [switch]$BottomRight
+  )
 
   Initialize-StatusUi
 
   $form = New-Object System.Windows.Forms.Form
   $form.Text = 'StudyTrack'
-  $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+  if ($BottomRight) {
+    $form.StartPosition = [System.Windows.Forms.FormStartPosition]::Manual
+  } else {
+    $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+  }
   $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
   $form.MaximizeBox = $false
   $form.MinimizeBox = $false
@@ -18,6 +25,12 @@ function New-StatusForm {
   $form.ShowInTaskbar = $true
   $form.TopMost = $true
   $form.ClientSize = New-Object System.Drawing.Size(420, 130)
+  if ($BottomRight) {
+    $workArea = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    $left = [Math]::Max($workArea.Left, $workArea.Right - $form.Width - 24)
+    $top = [Math]::Max($workArea.Top, $workArea.Bottom - $form.Height - 24)
+    $form.Location = New-Object System.Drawing.Point($left, $top)
+  }
 
   $label = New-Object System.Windows.Forms.Label
   $label.Text = $Message
@@ -73,7 +86,7 @@ function Show-TransientInfo {
 
   $status = $null
   try {
-    $status = New-StatusForm -Message $Message
+    $status = New-StatusForm -Message $Message -BottomRight
     $deadline = (Get-Date).AddMilliseconds($DurationMs)
     while ((Get-Date) -lt $deadline) {
       [System.Windows.Forms.Application]::DoEvents()
@@ -82,7 +95,7 @@ function Show-TransientInfo {
   } catch {
     try {
       $shell = New-Object -ComObject WScript.Shell
-      [void]$shell.Popup($Message, 2, 'StudyTrack', 64)
+      [void]$shell.Popup($Message, 3, 'StudyTrack', 64)
     } catch { }
   } finally {
     Close-StatusForm -Status $status
@@ -92,12 +105,24 @@ function Show-TransientInfo {
 function Confirm-Stop {
   param([int]$Port)
   $message = "StudyTrack está en marcha en http://127.0.0.1:$Port.`r`n¿Quieres detenerla?"
+  $owner = $null
   try {
     Initialize-StatusUi
+    $owner = New-Object System.Windows.Forms.Form
+    $owner.Text = 'StudyTrack'
+    $owner.TopMost = $true
+    $owner.ShowInTaskbar = $false
+    $owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedToolWindow
+    $owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+    $owner.ClientSize = New-Object System.Drawing.Size(1, 1)
+    $owner.Opacity = 0
+    $owner.Show()
+    $owner.Activate()
+    [System.Windows.Forms.Application]::DoEvents()
     $buttons = [System.Windows.Forms.MessageBoxButtons]::YesNo
     $icon = [System.Windows.Forms.MessageBoxIcon]::Question
     $defaultButton = [System.Windows.Forms.MessageBoxDefaultButton]::Button2
-    $result = [System.Windows.Forms.MessageBox]::Show($message, 'StudyTrack', $buttons, $icon, $defaultButton)
+    $result = [System.Windows.Forms.MessageBox]::Show($owner, $message, 'StudyTrack', $buttons, $icon, $defaultButton)
     return $result -eq [System.Windows.Forms.DialogResult]::Yes
   } catch {
     try {
@@ -106,6 +131,11 @@ function Confirm-Stop {
       return $result -eq 6
     } catch {
       return $false
+    }
+  } finally {
+    if ($null -ne $owner) {
+      try { $owner.Close() } catch { }
+      try { $owner.Dispose() } catch { }
     }
   }
 }
