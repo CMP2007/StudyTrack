@@ -3,6 +3,8 @@
 $ErrorActionPreference = 'Stop'
 
 $ScriptDir = $PSScriptRoot
+. (Join-Path $ScriptDir 'statusUi.ps1')
+
 $LocalAppData = $env:LOCALAPPDATA
 if ([string]::IsNullOrWhiteSpace($LocalAppData)) {
   $LocalAppData = [Environment]::GetFolderPath('LocalApplicationData')
@@ -42,6 +44,22 @@ function Read-StatePort {
   }
 }
 
+function Test-PortFree {
+  param([int]$Port)
+  $listener = $null
+  try {
+    $listener = New-Object System.Net.Sockets.TcpListener([System.Net.IPAddress]::Loopback, $Port)
+    $listener.Start()
+    return $true
+  } catch {
+    return $false
+  } finally {
+    if ($null -ne $listener) {
+      try { $listener.Stop() } catch { }
+    }
+  }
+}
+
 function Test-StudyTrackHealth {
   param(
     [int]$Port,
@@ -76,83 +94,11 @@ function Test-StudyTrackHealth {
   return $false
 }
 
-function Show-Info {
-  param([string]$Message)
-  try {
-    Add-Type -AssemblyName System.Windows.Forms
-    $buttons = [System.Windows.Forms.MessageBoxButtons]::OK
-    $icon = [System.Windows.Forms.MessageBoxIcon]::Information
-    [void][System.Windows.Forms.MessageBox]::Show($Message, 'StudyTrack', $buttons, $icon)
-  } catch {
-    try {
-      $shell = New-Object -ComObject WScript.Shell
-      [void]$shell.Popup($Message, 0, 'StudyTrack', 64)
-    } catch { }
-  }
-}
-
-function Confirm-Stop {
-  param([int]$Port)
-  $message = "StudyTrack está en marcha en http://127.0.0.1:$Port.`r`n¿Quieres detenerla?"
-  try {
-    Add-Type -AssemblyName System.Windows.Forms
-    $buttons = [System.Windows.Forms.MessageBoxButtons]::YesNo
-    $icon = [System.Windows.Forms.MessageBoxIcon]::Question
-    $defaultButton = [System.Windows.Forms.MessageBoxDefaultButton]::Button2
-    $result = [System.Windows.Forms.MessageBox]::Show($message, 'StudyTrack', $buttons, $icon, $defaultButton)
-    return $result -eq [System.Windows.Forms.DialogResult]::Yes
-  } catch {
-    try {
-      $shell = New-Object -ComObject WScript.Shell
-      $result = $shell.Popup($message, 0, 'StudyTrack', 4 + 32 + 256)
-      return $result -eq 6
-    } catch {
-      return $false
-    }
-  }
-}
-
-function New-StatusForm {
-  param([string]$Message)
-  Add-Type -AssemblyName System.Windows.Forms
-  Add-Type -AssemblyName System.Drawing
-
-  $form = New-Object System.Windows.Forms.Form
-  $form.Text = 'StudyTrack'
-  $form.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
-  $form.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedDialog
-  $form.MaximizeBox = $false
-  $form.MinimizeBox = $false
-  $form.ControlBox = $false
-  $form.TopMost = $true
-  $form.ClientSize = New-Object System.Drawing.Size(380, 120)
-
-  $label = New-Object System.Windows.Forms.Label
-  $label.Text = $Message
-  $label.Location = New-Object System.Drawing.Point(16, 14)
-  $label.Size = New-Object System.Drawing.Size(348, 52)
-  $label.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
-  $label.Font = New-Object System.Drawing.Font('Segoe UI', 10)
-  $label.AutoEllipsis = $true
-
-  $progress = New-Object System.Windows.Forms.ProgressBar
-  $progress.Location = New-Object System.Drawing.Point(16, 78)
-  $progress.Size = New-Object System.Drawing.Size(348, 20)
-  $progress.Style = [System.Windows.Forms.ProgressBarStyle]::Marquee
-  $progress.MarqueeAnimationSpeed = 30
-
-  [void]$form.Controls.Add($label)
-  [void]$form.Controls.Add($progress)
-  $form.Show()
-  [System.Windows.Forms.Application]::DoEvents()
-  return $form
-}
-
 function Invoke-LauncherScript {
   param(
     [string]$ScriptName,
-    [string]$Message = '',
-    [bool]$ShowIndicator = $true
+    $Status = $null,
+    [int]$MinimumDurationMs = 0
   )
 
   $powerShellExe = Join-Path $PSHOME 'powershell.exe'
@@ -160,16 +106,6 @@ function Invoke-LauncherScript {
   $target = Join-Path $ScriptDir $ScriptName
   if (-not (Test-Path -LiteralPath $target)) {
     throw "No se encontró el script $target."
-  }
-
-  $form = $null
-  if ($ShowIndicator -and -not [string]::IsNullOrWhiteSpace($Message)) {
-    try {
-      $form = New-StatusForm -Message $Message
-    } catch {
-      $form = $null
-      Write-ToggleLog "No se pudo mostrar el indicador visual: $($_.Exception.Message)"
-    }
   }
 
   $process = $null
@@ -186,18 +122,24 @@ function Invoke-LauncherScript {
     }
 
     while (-not $process.HasExited) {
-      if ($null -ne $form) {
+      if ($null -ne $Status) {
         try { [System.Windows.Forms.Application]::DoEvents() } catch { }
       }
       Start-Sleep -Milliseconds 100
     }
     $process.WaitForExit()
+
+    if ($null -ne $Status -and $MinimumDurationMs -gt 0) {
+      $elapsed = ((Get-Date) - $Status.ShownAt).TotalMilliseconds
+      while ($elapsed -lt $MinimumDurationMs) {
+        try { [System.Windows.Forms.Application]::DoEvents() } catch { }
+        Start-Sleep -Milliseconds 100
+        $elapsed = ((Get-Date) - $Status.ShownAt).TotalMilliseconds
+      }
+    }
+
     return $process.ExitCode
   } finally {
-    if ($null -ne $form) {
-      try { $form.Close() } catch { }
-      try { $form.Dispose() } catch { }
-    }
     if ($null -ne $process) {
       try { $process.Dispose() } catch { }
     }
@@ -207,6 +149,7 @@ function Invoke-LauncherScript {
 $mutex = $null
 $hasHandle = $false
 $exitCode = 0
+$status = $null
 
 try {
   try {
@@ -224,31 +167,60 @@ try {
 
   if ($null -ne $mutex -and -not $hasHandle) {
     Write-ToggleLog 'Operación ignorada: ya hay un inicio o una parada en curso.'
-    Show-Info 'StudyTrack se está iniciando o deteniendo. Espera a que termine y vuelve a intentarlo.'
+    Show-TransientInfo -Message "StudyTrack se está iniciando o deteniendo.`r`nEspera a que termine y vuelve a intentarlo."
     $exitCode = 0
   } else {
     $port = Read-StatePort
-    $isRunning = $port -gt 0 -and (Test-StudyTrackHealth -Port $port)
+    $showInitialStatus = -not ($StopOnly -and $port -eq 0)
+
+    if ($showInitialStatus) {
+      if ($StopOnly -or $port -gt 0) {
+        $initialMessage = "Comprobando StudyTrack...`r`nEspera un momento."
+      } else {
+        $initialMessage = "Iniciando StudyTrack...`r`nEspera mientras se prepara la aplicación."
+      }
+      try {
+        $status = New-StatusForm -Message $initialMessage
+      } catch {
+        $status = $null
+        Write-ToggleLog "No se pudo mostrar el indicador visual: $($_.Exception.Message)"
+      }
+    }
+
+    $isRunning = $false
+    if ($port -gt 0 -and -not (Test-PortFree -Port $port)) {
+      $isRunning = Test-StudyTrackHealth -Port $port
+    }
 
     if ($isRunning) {
+      Close-StatusForm -Status $status
+      $status = $null
       if (Confirm-Stop -Port $port) {
-        $message = "Deteniendo StudyTrack...`r`nEspera mientras se cierra el servidor."
-        $exitCode = Invoke-LauncherScript -ScriptName 'stop.ps1' -Message $message -ShowIndicator $true
+        try {
+          $status = New-StatusForm -Message "Deteniendo StudyTrack...`r`nEspera mientras se cierra el servidor."
+        } catch {
+          $status = $null
+          Write-ToggleLog "No se pudo mostrar el indicador visual: $($_.Exception.Message)"
+        }
+        $exitCode = Invoke-LauncherScript -ScriptName 'stop.ps1' -Status $status -MinimumDurationMs 1500
       } else {
         Write-ToggleLog 'Detención cancelada por el usuario.'
         $exitCode = 0
       }
     } elseif ($StopOnly) {
-      $exitCode = Invoke-LauncherScript -ScriptName 'stop.ps1' -ShowIndicator $false
+      Close-StatusForm -Status $status
+      $status = $null
+      $exitCode = Invoke-LauncherScript -ScriptName 'stop.ps1'
     } else {
-      $message = "Iniciando StudyTrack...`r`nEspera mientras se prepara la aplicación."
-      $exitCode = Invoke-LauncherScript -ScriptName 'start.ps1' -Message $message -ShowIndicator $true
+      Set-StatusMessage -Status $status -Message "Iniciando StudyTrack...`r`nEspera mientras se prepara la aplicación."
+      $exitCode = Invoke-LauncherScript -ScriptName 'start.ps1' -Status $status -MinimumDurationMs 2000
     }
   }
 } catch {
   Write-ToggleLog "ERROR en toggle.ps1: $($_.Exception.Message)"
   $exitCode = 1
 } finally {
+  Close-StatusForm -Status $status
   if ($hasHandle -and $null -ne $mutex) {
     try { $mutex.ReleaseMutex() } catch { }
   }

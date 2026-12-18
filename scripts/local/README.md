@@ -15,9 +15,10 @@ Usa PowerShell y VBScript incluidos en Windows; no añade dependencias.
 ## Instalación y accesos directos
 
 1. Haz doble clic en `scripts\local\install.vbs` cada vez que instales el proyecto o cambies
-   código que afecte al frontend. Ejecuta `npm ci` y `npm run build`, guarda el resultado en
-   `%LOCALAPPDATA%\StudyTrack\install.log` y avisa al terminar o si falla. También puedes hacerlo a
-   mano desde la raíz:
+   código que afecte al frontend. Ejecuta `npm ci` y `npm run build` con una ventana de progreso
+   visible («Instalando StudyTrack…» y la fase en curso), guarda el resultado en
+   `%LOCALAPPDATA%\StudyTrack\install.log` y avisa al terminar o si falla. También puedes hacerlo
+   a mano desde la raíz:
 
    ```powershell
    npm ci
@@ -35,21 +36,23 @@ No crea ni modifica accesos directos por sí solo. Funciona con rutas que contie
 
 - **Alternar** (`studytrack.vbs` → `toggle.ps1`): si StudyTrack está en marcha según
   `state.json` y `/api/health`, pide confirmación antes de detenerla; en cualquier otro caso
-  ejecuta el arranque. Durante el arranque y la parada muestra una ventana pequeña con barra de
-  progreso («Iniciando StudyTrack…» / «Deteniendo StudyTrack…»).
+  ejecuta el arranque. El indicador de progreso aparece desde el primer momento («Comprobando
+  StudyTrack…», «Iniciando StudyTrack…» o «Deteniendo StudyTrack…») y, si el arranque termina
+  rápido, se mantiene visible al menos dos segundos para que se pueda ver.
 - **Confirmación al detener**: el diálogo indica el puerto en marcha y tiene **No** como opción
   predeterminada. Si se cancela, no se toca el servidor.
 - **Un solo lanzamiento a la vez**: un mutex de Windows impide que un segundo doble clic durante
-  un inicio o una parada ejecute otro proceso. Muestra un aviso para esperar y no modifica el
-  estado ni arranca un segundo servidor.
+  un inicio o una parada ejecute otro proceso. Muestra un aviso breve que se cierra solo para no
+  tapar el indicador en curso y no modifica el estado ni arranca un segundo servidor.
 - **Arrancar** (`start.ps1`): comprueba Node y el build, busca servidores de StudyTrack ya
-  activos, elige un puerto libre, arranca `backend\src\server.js` oculto, espera la salud y abre
-  el navegador en `http://127.0.0.1:<puerto>`. Sin consola.
+  activos (solo consulta la salud en puertos ocupados, no en los libres), elige un puerto libre,
+  arranca `backend\src\server.js` oculto, espera la salud y abre el navegador en
+  `http://127.0.0.1:<puerto>`. Sin consola.
 - **Detener** (`stop.ps1`): detiene el servidor comprobando antes que el proceso guardado es
   realmente StudyTrack, libera el puerto y limpia el estado. Si no está en marcha, lo registra y
   termina sin hacer nada. `stop.vbs` usa el mismo flujo de confirmación e indicador mediante
-  `toggle.ps1 -StopOnly`; si la aplicación no está en marcha, no muestra indicador y deja el
-  resultado en el registro.
+  `toggle.ps1 -StopOnly`; si no hay estado guardado y la aplicación no está en marcha, no muestra
+  indicador y deja el resultado en el registro.
 - Los `.vbs` muestran un aviso visible si el arranque, la detención o la instalación fallan,
   además de escribir el motivo en el registro. El indicador visual usa Windows Forms incluido en
   Windows; no añade dependencias.
@@ -116,7 +119,11 @@ Problemas frecuentes:
   salidas del servidor también se guardan en `server.stdout.log` y `server.stderr.log`.
 - **Cambios en el código no aparecen:** ejecuta `install.vbs` y vuelve a alternar con
   `studytrack.vbs`.
-- **Segundo doble clic durante el inicio o la parada:** aparece un aviso para esperar; no se
-  lanza otro servidor ni se modifica el estado. Espera a que termine la operación en curso.
+- **Segundo doble clic durante el inicio o la parada:** aparece un aviso breve que se cierra solo
+  para esperar; no se lanza otro servidor ni se modifica el estado. Espera a que termine la
+  operación en curso.
 - **Cancelar la detención:** si se pulsa **No** en la confirmación, el servidor sigue en marcha
   y no se modifica nada.
+- **No aparece el indicador de progreso:** Windows Forms podría no estar disponible en el equipo;
+  el lanzador lo registra en `studytrack.log` o `install.log` y la operación continúa igualmente.
+  El aviso final de error o de instalación completada sigue apareciendo.

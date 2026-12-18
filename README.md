@@ -292,17 +292,18 @@ dependencias ni WSL):
 
 - Crea un único acceso directo a `scripts/local/studytrack.vbs`: alterna entre iniciar y detener
   StudyTrack. De forma opcional, `scripts/local/stop.vbs` fuerza la detención. Al iniciar muestra
-  un indicador de progreso; si ya está en marcha, pide confirmación antes de detenerla (con **No**
-  por defecto) y muestra otro indicador mientras se cierra. Un segundo clic durante una operación
-  en curso solo avisa de que hay que esperar. El inicio oculto arranca el servidor y abre el
-  navegador; la detención verifica antes que el proceso sea StudyTrack, lo cierra y libera el
-  puerto.
-- `scripts/local/install.vbs` ejecuta `npm ci` y `npm run build` para instalar dependencias y
-  construir la interfaz, y avisa al terminar o si falla. Requiere Node.js 22.12.0 o superior en el
-  `PATH`. Si cambias el código, vuelve a ejecutarlo y reinicia; el lanzador no reconstruye solo.
+  el indicador de progreso desde el primer momento; si ya está en marcha, pide confirmación antes
+  de detenerla (con **No** por defecto) y muestra otro indicador mientras se cierra. Un segundo
+  clic durante una operación en curso solo muestra un aviso breve que se cierra solo. El inicio
+  oculto arranca el servidor y abre el navegador; la detención verifica antes que el proceso sea
+  StudyTrack, lo cierra y libera el puerto.
+- `scripts/local/install.vbs` ejecuta `npm ci` y `npm run build` con una ventana de progreso
+  mientras instala dependencias y construye la interfaz, y avisa al terminar o si falla. Requiere
+  Node.js 22.12.0 o superior en el `PATH`. Si cambias el código, vuelve a ejecutarlo y reinicia;
+  el lanzador no reconstruye solo.
 - El servidor local se lanza con `--max-old-space-size=192`. Los logs se rotan al iniciar a
-  `.prev.log` y las comprobaciones de salud reintentan con márgenes más amplios para tolerar
-  equipos saturados.
+  `.prev.log`, las comprobaciones de salud reintentan con márgenes más amplios para tolerar
+  equipos saturados y el arranque omite las comprobaciones en puertos libres para ser más rápido.
 - Puertos locales en orden: **27431** preferido y **27432–27435** de reserva. Si StudyTrack ya
   está en marcha en uno de ellos, solo abre el navegador; si el preferido está ocupado por otro
   servicio, prueba los siguientes; si todos están ocupados, avisa sin abrir el navegador.

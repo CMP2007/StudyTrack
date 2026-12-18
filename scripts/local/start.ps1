@@ -252,7 +252,7 @@ try {
   $savedState = Read-State
   if ($savedState) {
     Write-Log "Estado guardado: PID $($savedState.pid), puerto $($savedState.port), inicio $($savedState.startedAt)."
-    if (Get-StudyTrackHealth -Port $savedState.port -TimeoutMs 3000 -Attempts 2) {
+    if (-not (Test-PortFree -Port $savedState.port) -and (Get-StudyTrackHealth -Port $savedState.port -TimeoutMs 3000 -Attempts 2)) {
       Open-ExistingStudyTrack -Port $savedState.port
     }
   } elseif (Test-Path -LiteralPath $StatePath) {
@@ -261,6 +261,7 @@ try {
 
   foreach ($port in $Ports) {
     if ($savedState -and $port -eq $savedState.port) { continue }
+    if (Test-PortFree -Port $port) { continue }
     if (Get-StudyTrackHealth -Port $port -TimeoutMs 3000 -Attempts 2) {
       Open-ExistingStudyTrack -Port $port
     }

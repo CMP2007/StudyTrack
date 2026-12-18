@@ -1,6 +1,8 @@
 ﻿$ErrorActionPreference = 'Stop'
 
 $ScriptDir = $PSScriptRoot
+. (Join-Path $ScriptDir 'statusUi.ps1')
+
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $ScriptDir)
 $LocalAppData = $env:LOCALAPPDATA
 if ([string]::IsNullOrWhiteSpace($LocalAppData)) {
@@ -36,10 +38,67 @@ function Write-Log {
   [System.IO.File]::AppendAllText($LogPath, "[$timestamp] $Message`r`n", $Utf8NoBom)
 }
 
+$script:InstallStatus = $null
+
 function Fail {
   param([string]$Message)
   Write-Log "ERROR: $Message"
+  Close-StatusForm -Status $script:InstallStatus
+  $script:InstallStatus = $null
   exit 1
+}
+
+function Add-LogFile {
+  param([string]$Path)
+  try {
+    if (-not (Test-Path -LiteralPath $Path)) { return }
+    $text = [System.IO.File]::ReadAllText($Path, [System.Text.Encoding]::UTF8)
+    foreach ($line in ($text -split "`r?`n")) {
+      if (-not [string]::IsNullOrWhiteSpace($line)) {
+        Write-Log $line
+      }
+    }
+  } catch { }
+}
+
+function Invoke-NpmStep {
+  param(
+    [string]$Arguments,
+    [string]$StatusMessage,
+    [string]$OutputLogPath,
+    [string]$ErrorLogPath
+  )
+
+  Set-StatusMessage -Status $script:InstallStatus -Message $StatusMessage
+  foreach ($path in @($OutputLogPath, $ErrorLogPath)) {
+    if (Test-Path -LiteralPath $path) {
+      Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    }
+  }
+
+  $cmdLine = "/d /c `"`"$npmPath`" $Arguments > `"$OutputLogPath`" 2> `"$ErrorLogPath`"`""
+  $process = Start-Process -FilePath $env:ComSpec `
+    -ArgumentList $cmdLine `
+    -WorkingDirectory $RepoRoot `
+    -WindowStyle Hidden `
+    -PassThru
+  if ($null -eq $process) {
+    throw "No se pudo ejecutar npm $Arguments."
+  }
+
+  while (-not $process.HasExited) {
+    if ($null -ne $script:InstallStatus) {
+      try { [System.Windows.Forms.Application]::DoEvents() } catch { }
+    }
+    Start-Sleep -Milliseconds 100
+  }
+  $process.WaitForExit()
+  $exitCode = $process.ExitCode
+  $process.Dispose()
+
+  Add-LogFile -Path $OutputLogPath
+  Add-LogFile -Path $ErrorLogPath
+  return $exitCode
 }
 
 try {
@@ -111,22 +170,29 @@ try {
   }
   Write-Log "Directorio de trabajo: $RepoRoot"
 
+  try {
+    $script:InstallStatus = New-StatusForm -Message "Instalando StudyTrack...`r`nInstalando dependencias (npm ci). Esto puede tardar varios minutos."
+  } catch {
+    $script:InstallStatus = $null
+    Write-Log "No se pudo mostrar el indicador visual: $($_.Exception.Message)"
+  }
+
   Write-Log 'Ejecutando npm ci...'
-  $previousErrorActionPreference = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  & $npmPath ci 2>&1 | ForEach-Object { Write-Log ([string]$_) }
-  $npmExitCode = $LASTEXITCODE
-  $ErrorActionPreference = $previousErrorActionPreference
+  $npmExitCode = Invoke-NpmStep `
+    -Arguments 'ci' `
+    -StatusMessage "Instalando StudyTrack...`r`nInstalando dependencias (npm ci). Esto puede tardar varios minutos." `
+    -OutputLogPath (Join-Path $StateDir 'install.npm.stdout.log') `
+    -ErrorLogPath (Join-Path $StateDir 'install.npm.stderr.log')
   if ($npmExitCode -ne 0) {
     Fail "npm ci falló con código $npmExitCode."
   }
 
   Write-Log 'Ejecutando npm run build...'
-  $previousErrorActionPreference = $ErrorActionPreference
-  $ErrorActionPreference = 'Continue'
-  & $npmPath run build 2>&1 | ForEach-Object { Write-Log ([string]$_) }
-  $buildExitCode = $LASTEXITCODE
-  $ErrorActionPreference = $previousErrorActionPreference
+  $buildExitCode = Invoke-NpmStep `
+    -Arguments 'run build' `
+    -StatusMessage "Instalando StudyTrack...`r`nConstruyendo la interfaz (npm run build)." `
+    -OutputLogPath (Join-Path $StateDir 'install.build.stdout.log') `
+    -ErrorLogPath (Join-Path $StateDir 'install.build.stderr.log')
   if ($buildExitCode -ne 0) {
     Fail "npm run build falló con código $buildExitCode."
   }
@@ -136,9 +202,13 @@ try {
     Fail "El build terminó pero falta $indexPath."
   }
 
+  Close-StatusForm -Status $script:InstallStatus
+  $script:InstallStatus = $null
   Write-Log 'Instalación completada: dependencias instaladas y frontend construido.'
   exit 0
 } catch {
   try { Write-Log "ERROR inesperado: $($_.Exception.Message)" } catch { }
+  Close-StatusForm -Status $script:InstallStatus
+  $script:InstallStatus = $null
   exit 1
 }

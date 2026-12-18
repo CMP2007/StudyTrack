@@ -93,11 +93,12 @@
 | `.github/workflows/tests.yml` | Paso `npm run build` en el job `test`. |
 | `render.yaml` | Blueprint del servicio web. |
 | `.node-version` | Versión de Node para Render y nvm. |
-| `scripts/local/start.ps1` | Arranque local con puerto preferido y reserva, salud, estado con PID/puerto/hora, log y navegador. |
+| `scripts/local/start.ps1` | Arranque local con puerto preferido y reserva, salud (solo en puertos ocupados), estado con PID/puerto/hora, log y navegador. |
 | `scripts/local/stop.ps1` | Parada segura: verifica proceso, comando, hora y puerto antes de detener; limpia el estado. |
 | `scripts/local/studytrack.vbs` | Envoltorio oculto del acceso directo único; alterna inicio y parada mediante `toggle.ps1`. |
-| `scripts/local/toggle.ps1` | Decide entre `start.ps1` y `stop.ps1` según el estado guardado y la salud; bloquea ejecuciones solapadas con un mutex, confirma la detención con No por defecto y muestra el indicador de progreso. |
-| `scripts/local/install.ps1` | Comprueba Node/npm, ejecuta `npm ci` y `npm run build`, registra la salida y avisa del resultado. |
+| `scripts/local/toggle.ps1` | Decide entre `start.ps1` y `stop.ps1` según el estado guardado y la salud; bloquea ejecuciones solapadas con un mutex, confirma la detención con No por defecto y muestra el indicador de progreso desde el primer momento. |
+| `scripts/local/statusUi.ps1` | Ventana de progreso con barra animada, aviso breve y diálogo de confirmación con Windows Forms y respaldo de `WScript.Shell`. |
+| `scripts/local/install.ps1` | Comprueba Node/npm, ejecuta `npm ci` y `npm run build` con indicador de fase, registra la salida y avisa del resultado. |
 | `scripts/local/install.vbs` | Envoltorio oculto del acceso directo de instalación; propaga el fallo y avisa. |
 | `scripts/local/stop.vbs` | Envoltorio oculto para la parada explícita; llama a `toggle.ps1 -StopOnly` y propaga el fallo con aviso. |
 | `scripts/local/README.md` | Requisitos, uso, puertos, estado, logs y datos del lanzador local. |
@@ -156,6 +157,7 @@
 - Robustez en equipos saturados: `start.ps1` espera hasta 40 s con salud de 2,5 s; `stop.ps1` reintenta la salud 3 veces con 3 s por intento, tolera 5 s en `startedAt` y espera 15 s a la liberación del puerto. Los `TcpListener` y respuestas HTTP siguen liberándose en `finally`.
 - Rotación de logs al iniciar a `.prev.log` y `--max-old-space-size=192` para Node.
 - El cronómetro conserva el guardado de RF-19, pero el segundo mostrado vive en `useLiveClock` dentro de `LiveTimerCard`; `useLiveTimer` ya no actualiza estado en cada tick y `App` no se re-renderiza cada segundo.
+- Ajuste posterior de indicadores (2026-12-17): `statusUi.ps1` concentra la ventana de progreso y los diálogos. `toggle.ps1` crea el indicador antes de comprobar el estado, lo actualiza a «Iniciando…»/«Deteniendo…» y lo mantiene al menos 2 s al iniciar (1,5 s al detener). Un segundo lanzamiento usa un aviso breve que se cierra solo (2,5 s) en lugar de un diálogo modal que pueda tapar el indicador. `install.ps1` muestra «Instalando StudyTrack…» y cambia la fase entre `npm ci` y `npm run build` mientras bombea mensajes; los procesos npm se lanzan con `cmd.exe` y la salida se redirige a archivos para conservar el log. `start.ps1` solo consulta `/api/health` en puertos ocupados, lo que reduce el arranque de ~20 s a ~1 s; el indicador mínimo de 2 s evita que pase desapercibido.
 
 ## Verificación contra la constitución
 
@@ -186,8 +188,8 @@
 | RF-9 | Demo inactivo: no se escribe nada y `applyIfEmpty()` no se llama; `POST /api/seed` manual sigue disponible. |
 | RF-10 | La semilla lanza error: se registra y el arranque continúa. |
 | RF-12 a RF-17 y RF-23 a RF-24 | Lista manual en Windows: arrancar, reabrir, detener, datos locales, Node ausente o antiguo, puerto preferido libre, puerto preferido ocupado por otro servicio, StudyTrack ya en un puerto de reserva, estado caducado, PID reutilizado por otro proceso, todos los puertos ocupados, fallo visible en log y ruta con espacios. |
-| RF-25 a RF-28 | Lista manual en Windows: ejecutar `studytrack.vbs` dos veces (inicia, confirma y detiene), cancelar la confirmación, `install.vbs` con y sin build previo, arranque con logs anteriores (`.prev.log`), límite de heap activo y parada con el equipo cargado. |
-| RF-29 y RF-30 | Lista manual en Windows: indicador visible mientras inicia y mientras detiene (cerrándose al terminar o fallar), doble clic durante el arranque o la parada que solo muestra el aviso de espera sin lanzar un segundo servidor ni modificar `state.json`, y `stop.vbs` con la aplicación apagada. |
+| RF-25 a RF-28 | Lista manual en Windows: ejecutar `studytrack.vbs` dos veces (inicia, confirma y detiene), cancelar la confirmación, `install.vbs` con y sin build previo (con indicador de fase visible), arranque con logs anteriores (`.prev.log`), límite de heap activo y parada con el equipo cargado. |
+| RF-29 y RF-30 | Lista manual en Windows: indicador visible desde el inicio al iniciar, detener e instalar (mantenido al menos 2 s al iniciar y cerrándose al terminar o fallar), doble clic durante el arranque o la parada que solo muestra un aviso breve sin lanzar un segundo servidor ni modificar `state.json`, y `stop.vbs` con la aplicación apagada. |
 | Demo en Render | Lista manual: despliegue desde `main`, `/api/health`, URL poblada, escritura permitida, reinicio/redeploy/spin-down que borra los JSON y semilla que repuebla. |
 | RF-18 | `npm run dev`, `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e` siguen en verde. |
 
