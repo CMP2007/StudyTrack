@@ -171,20 +171,20 @@ try {
   Write-Log "Directorio de trabajo: $RepoRoot"
 
   try {
-    $script:InstallStatus = New-StatusForm -Message "Instalando StudyTrack...`r`nInstalando dependencias (npm ci). Esto puede tardar varios minutos."
+    $script:InstallStatus = New-StatusForm -Message "Instalando StudyTrack...`r`nInstalando dependencias (npm ci --include=dev). Esto puede tardar varios minutos."
   } catch {
     $script:InstallStatus = $null
     Write-Log "No se pudo mostrar el indicador visual: $($_.Exception.Message)"
   }
 
-  Write-Log 'Ejecutando npm ci...'
+  Write-Log 'Ejecutando npm ci --include=dev...'
   $npmExitCode = Invoke-NpmStep `
-    -Arguments 'ci' `
-    -StatusMessage "Instalando StudyTrack...`r`nInstalando dependencias (npm ci). Esto puede tardar varios minutos." `
+    -Arguments 'ci --include=dev' `
+    -StatusMessage "Instalando StudyTrack...`r`nInstalando dependencias (npm ci --include=dev). Esto puede tardar varios minutos." `
     -OutputLogPath (Join-Path $StateDir 'install.npm.stdout.log') `
     -ErrorLogPath (Join-Path $StateDir 'install.npm.stderr.log')
   if ($npmExitCode -ne 0) {
-    Fail "npm ci falló con código $npmExitCode."
+    Fail "npm ci --include=dev falló con código $npmExitCode."
   }
 
   Write-Log 'Ejecutando npm run build...'
@@ -197,14 +197,24 @@ try {
     Fail "npm run build falló con código $buildExitCode."
   }
 
+  Write-Log 'Ejecutando npm prune --omit=dev...'
+  $pruneExitCode = Invoke-NpmStep `
+    -Arguments 'prune --omit=dev' `
+    -StatusMessage "Instalando StudyTrack...`r`nRetirando dependencias de desarrollo (npm prune --omit=dev)." `
+    -OutputLogPath (Join-Path $StateDir 'install.prune.stdout.log') `
+    -ErrorLogPath (Join-Path $StateDir 'install.prune.stderr.log')
+  if ($pruneExitCode -ne 0) {
+    Fail "npm prune --omit=dev falló con código $pruneExitCode."
+  }
+
   $indexPath = Join-Path $RepoRoot 'frontend\dist\index.html'
   if (-not (Test-Path -LiteralPath $indexPath)) {
-    Fail "El build terminó pero falta $indexPath."
+    Fail "La instalación terminó pero falta $indexPath."
   }
 
   Close-StatusForm -Status $script:InstallStatus
   $script:InstallStatus = $null
-  Write-Log 'Instalación completada: dependencias instaladas y frontend construido.'
+  Write-Log 'Instalación completada: dependencias de producción instaladas y frontend construido.'
   exit 0
 } catch {
   try { Write-Log "ERROR inesperado: $($_.Exception.Message)" } catch { }

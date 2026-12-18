@@ -1,6 +1,4 @@
-﻿param([switch]$StopOnly)
-
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 $ScriptDir = $PSScriptRoot
 . (Join-Path $ScriptDir 'statusUi.ps1')
@@ -155,20 +153,16 @@ try {
     $exitCode = 0
   } else {
     $port = Read-StatePort
-    $showInitialStatus = -not ($StopOnly -and $port -eq 0)
-
-    if ($showInitialStatus) {
-      if ($StopOnly -or $port -gt 0) {
-        $initialMessage = "Comprobando StudyTrack...`r`nEspera un momento."
-      } else {
-        $initialMessage = "Iniciando StudyTrack...`r`nEspera mientras se prepara la aplicación."
-      }
-      try {
-        $status = New-StatusForm -Message $initialMessage
-      } catch {
-        $status = $null
-        Write-ToggleLog "No se pudo mostrar el indicador visual: $($_.Exception.Message)"
-      }
+    if ($port -gt 0) {
+      $initialMessage = "Comprobando StudyTrack...`r`nEspera un momento."
+    } else {
+      $initialMessage = "Iniciando StudyTrack...`r`nEspera mientras se prepara la aplicación."
+    }
+    try {
+      $status = New-StatusForm -Message $initialMessage
+    } catch {
+      $status = $null
+      Write-ToggleLog "No se pudo mostrar el indicador visual: $($_.Exception.Message)"
     }
 
     $isRunning = $false
@@ -191,10 +185,6 @@ try {
         Write-ToggleLog 'Detención cancelada por el usuario.'
         $exitCode = 0
       }
-    } elseif ($StopOnly) {
-      Close-StatusForm -Status $status
-      $status = $null
-      $exitCode = Invoke-LauncherScript -ScriptName 'stop.ps1'
     } else {
       Set-StatusMessage -Status $status -Message "Iniciando StudyTrack...`r`nEspera mientras se prepara la aplicación."
       $exitCode = Invoke-LauncherScript -ScriptName 'start.ps1' -Status $status -MinimumDurationMs 2000

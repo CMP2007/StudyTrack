@@ -9,26 +9,35 @@ Usa PowerShell y VBScript incluidos en Windows; no añade dependencias.
 - **Node.js 22.12.0 o superior** en el `PATH` (recomendada 22.22.2, la de `.node-version`;
   también es válida la 24 LTS). Si falta o es anterior, el lanzador lo indica y no arranca.
 - Dependencias instaladas y frontend construido. El script **Instalar** (`install.vbs`) ejecuta
-  `npm ci` y `npm run build` en la raíz del repositorio. Sin `frontend\dist\index.html` el
-  arranque avisa con un error explícito y no arranca.
+  `npm ci --include=dev`, `npm run build` y `npm prune --omit=dev` en la raíz del repositorio, de
+  modo que al terminar solo quedan las dependencias de producción y la interfaz construida. Sin
+  `frontend\dist\index.html` el arranque avisa con un error explícito y no arranca.
 
 ## Instalación y accesos directos
 
 1. Haz doble clic en `scripts\local\install.vbs` cada vez que instales el proyecto o cambies
-   código que afecte al frontend. Ejecuta `npm ci` y `npm run build` con una ventana de progreso
-   visible («Instalando StudyTrack…» y la fase en curso), guarda el resultado en
-   `%LOCALAPPDATA%\StudyTrack\install.log` y avisa al terminar o si falla. También puedes hacerlo
-   a mano desde la raíz:
+   código que afecte al frontend. Ejecuta `npm ci --include=dev`, `npm run build` y
+   `npm prune --omit=dev` con una ventana de progreso visible («Instalando StudyTrack…» y la fase
+   en curso), guarda el resultado en `%LOCALAPPDATA%\StudyTrack\install.log` y avisa al terminar
+   o si falla. Al finalizar retira Vite, Playwright, ESLint, Vitest y el resto de dependencias de
+   desarrollo: en el proyecto quedan solo las de producción (`node_modules` pasa de unos 154 MB a
+   unos 13 MB). También puedes hacerlo a mano desde la raíz:
 
    ```powershell
-   npm ci
+   npm ci --include=dev
    npm run build
+   npm prune --omit=dev
    ```
+
+   La instalación sigue descargando las dependencias de desarrollo durante el build y las deja en
+   la caché de npm (`%LOCALAPPDATA%\npm-cache`, fuera del proyecto); si algún día necesitas
+   liberar espacio, `npm cache clean --force` limpia esa caché compartida, no rompe la aplicación
+   y la próxima instalación volverá a descargar lo que necesite. Si vas a ejecutar `npm test`,
+   lint o E2E en Windows harán falta las dependencias de desarrollo (`npm ci`).
 
 2. Crea **un único acceso directo** en el Escritorio o en Inicio apuntando a
    `scripts\local\studytrack.vbs`. Ese acceso directo **alterna** entre iniciar y detener la
-   aplicación según su estado. Opcionalmente puedes crear otro a `scripts\local\stop.vbs` para
-   forzar la detención.
+   aplicación según su estado; no hace falta un segundo acceso para detener.
 
 No crea ni modifica accesos directos por sí solo. Funciona con rutas que contienen espacios.
 
@@ -51,12 +60,11 @@ No crea ni modifica accesos directos por sí solo. Funciona con rutas que contie
   `http://127.0.0.1:<puerto>`. Sin consola.
 - **Detener** (`stop.ps1`): detiene el servidor comprobando antes que el proceso guardado es
   realmente StudyTrack, libera el puerto y limpia el estado. Si no está en marcha, lo registra y
-  termina sin hacer nada. `stop.vbs` usa el mismo flujo de confirmación e indicador mediante
-  `toggle.ps1 -StopOnly`; si no hay estado guardado y la aplicación no está en marcha, no muestra
-  indicador y deja el resultado en el registro.
-- Los `.vbs` muestran un aviso visible si el arranque, la detención o la instalación fallan,
-  además de escribir el motivo en el registro. El indicador visual usa Windows Forms incluido en
-  Windows; no añade dependencias.
+  termina sin hacer nada. La parada se pide desde `studytrack.vbs` confirmando la detención; no
+  hay un acceso directo aparte para forzarla.
+- Los `.vbs` muestran un aviso visible si el arranque, la detención, la instalación o la
+  desinstalación fallan, además de escribir el motivo en el registro. El indicador visual usa
+  Windows Forms incluido en Windows; no añade dependencias.
 
 ### Puertos
 
@@ -82,6 +90,24 @@ No crea ni modifica accesos directos por sí solo. Funciona con rutas que contie
   poca memoria.
 - Para cambiar de datos, copia o restaura los JSON de esa carpeta con la aplicación detenida.
 
+### Desinstalación
+
+`scripts\local\uninstall.vbs` elimina StudyTrack de forma definitiva. No necesita Node ni npm y
+está pensado solo para cuando vayas a dejar de usar la aplicación en ese equipo:
+
+- Comprueba si StudyTrack está en marcha (estado guardado y `/api/health`) y pide confirmación
+  con **No** como opción predeterminada, avisando de que se borrarán también los datos locales.
+  Si se pulsa **No**, no detiene ni elimina nada.
+- Si está en marcha y se confirma, la detiene con las mismas comprobaciones de seguridad que
+  `stop.ps1`; si no puede detenerla, no borra nada e informa del fallo.
+- Elimina `node_modules\`, `frontend\dist\` y la carpeta completa `%LOCALAPPDATA%\StudyTrack\`
+  (estado, registros, datos locales y logs temporales de npm).
+- Se puede ejecutar dos veces sin error: si una ruta ya no existe, la ignora. Si algún archivo
+  está bloqueado o no se puede borrar, muestra las rutas que permanecen y termina con error sin
+  dar la desinstalación por completada.
+- No borra el código fuente, los accesos directos ni las cachés compartidas de npm o Playwright.
+  Al terminar bien, borra a mano el acceso directo del Escritorio y la carpeta del proyecto.
+
 ### Estado, registro y problemas
 
 En `%LOCALAPPDATA%\StudyTrack\`:
@@ -93,7 +119,12 @@ En `%LOCALAPPDATA%\StudyTrack\`:
 - `studytrack.prev.log`: copia del registro de la ejecución anterior, si tenía contenido.
 - `server.stdout.log` y `server.stderr.log`: salida del proceso `node`; se rotan a
   `server.stdout.prev.log` y `server.stderr.prev.log` al arrancar.
-- `install.log` e `install.prev.log`: salida de `install.vbs` (`npm ci` y `npm run build`).
+- `install.log` e `install.prev.log`: salida de `install.vbs` (`npm ci --include=dev`,
+  `npm run build` y `npm prune --omit=dev`).
+- `install.npm.*.log`, `install.build.*.log` e `install.prune.*.log`: salida temporal de cada
+  fase de instalación.
+- `uninstall.log`: motivo de un fallo o de una cancelación de la desinstalación; se borra con la
+  carpeta cuando la desinstalación termina bien.
 - `data\`: los JSON de la aplicación.
 
 Los registros se rotan al iniciar (se conserva como `.prev.log` la última ejecución), así que no
@@ -111,7 +142,11 @@ Problemas frecuentes:
 
 - **Node no disponible o antiguo:** aparece un aviso y el motivo en `studytrack.log` o
   `install.log`. Instala Node 22.12.0 o superior y comprueba `node -v`.
-- **Falta el build:** ejecuta `install.vbs` (o `npm ci` y `npm run build` en la raíz).
+- **Falta el build:** ejecuta `install.vbs` (o `npm ci --include=dev`, `npm run build` y
+  `npm prune --omit=dev` en la raíz).
+- **La desinstalación deja archivos:** cierra los programas que los estén usando y vuelve a
+  ejecutar `uninstall.vbs`; el aviso indica las rutas que permanecen y el motivo queda en
+  `uninstall.log` mientras la carpeta siga existiendo.
 - **Todos los puertos ocupados (27431–27435):** cierra el proceso que los esté usando; el lanzador
   no lo mata.
 - **Estado caducado o PID ajeno:** `stop.ps1` no detiene ese proceso, avisa y borra `state.json`.
@@ -126,10 +161,12 @@ Problemas frecuentes:
 - **Cancelar la detención:** si se pulsa **No** en la confirmación, el servidor sigue en marcha
   y no se modifica nada.
 - **No aparece el indicador de progreso:** Windows Forms podría no estar disponible en el equipo;
-  el lanzador lo registra en `studytrack.log` o `install.log` y la operación continúa igualmente.
-  El aviso final de error o de instalación completada sigue apareciendo.
+  el lanzador lo registra en `studytrack.log`, `install.log` o `uninstall.log` y la operación
+  continúa igualmente. El aviso final de error, de instalación completada o de desinstalación
+  completada sigue apareciendo.
 
 Nota de mantenimiento: los `.vbs` lanzan PowerShell con `WshShell.Run(..., 0)` (ventana oculta).
 Windows aplica ese `SW_HIDE` al primer `ShowWindow` del proceso, así que el primer `Show()` de un
-formulario no llega a verse aunque no dé error. Por eso `New-StatusForm` (y la ventana propietaria
-de `Confirm-Stop`) hacen `Show()`, `Hide()` y `Show()`; no quitar ese segundo `Show()`.
+formulario no llega a verse aunque no dé error. Por eso `New-StatusForm` y `New-DialogOwner`
+(usado por `Confirm-Stop`, `Confirm-Uninstall` y `Show-ErrorDialog`) hacen `Show()`, `Hide()` y
+`Show()`; no quitar ese segundo `Show()`.

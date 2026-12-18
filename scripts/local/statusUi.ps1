@@ -107,38 +107,85 @@ function Show-TransientInfo {
   }
 }
 
-function Confirm-Stop {
-  param([int]$Port)
-  $message = "StudyTrack está en marcha en http://127.0.0.1:$Port.`r`n¿Quieres detenerla?"
+function New-DialogOwner {
+  Initialize-StatusUi
+  $owner = New-Object System.Windows.Forms.Form
+  $owner.Text = 'StudyTrack'
+  $owner.TopMost = $true
+  $owner.ShowInTaskbar = $false
+  $owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedToolWindow
+  $owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
+  $owner.ClientSize = New-Object System.Drawing.Size(1, 1)
+  $owner.Opacity = 0
+  $owner.Show()
+  $owner.Hide()
+  $owner.Show()
+  $owner.Activate()
+  [System.Windows.Forms.Application]::DoEvents()
+  return $owner
+}
+
+function Show-ConfirmDialog {
+  param(
+    [string]$Message,
+    [switch]$Warning
+  )
   $owner = $null
+  $popupFlags = 4 + 32 + 256
+  if ($Warning) { $popupFlags = 4 + 48 + 256 }
   try {
-    Initialize-StatusUi
-    $owner = New-Object System.Windows.Forms.Form
-    $owner.Text = 'StudyTrack'
-    $owner.TopMost = $true
-    $owner.ShowInTaskbar = $false
-    $owner.FormBorderStyle = [System.Windows.Forms.FormBorderStyle]::FixedToolWindow
-    $owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
-    $owner.ClientSize = New-Object System.Drawing.Size(1, 1)
-    $owner.Opacity = 0
-    $owner.Show()
-    $owner.Hide()
-    $owner.Show()
-    $owner.Activate()
-    [System.Windows.Forms.Application]::DoEvents()
-    $buttons = [System.Windows.Forms.MessageBoxButtons]::YesNo
+    $owner = New-DialogOwner
     $icon = [System.Windows.Forms.MessageBoxIcon]::Question
+    if ($Warning) { $icon = [System.Windows.Forms.MessageBoxIcon]::Warning }
+    $buttons = [System.Windows.Forms.MessageBoxButtons]::YesNo
     $defaultButton = [System.Windows.Forms.MessageBoxDefaultButton]::Button2
-    $result = [System.Windows.Forms.MessageBox]::Show($owner, $message, 'StudyTrack', $buttons, $icon, $defaultButton)
+    $result = [System.Windows.Forms.MessageBox]::Show($owner, $Message, 'StudyTrack', $buttons, $icon, $defaultButton)
     return $result -eq [System.Windows.Forms.DialogResult]::Yes
   } catch {
     try {
       $shell = New-Object -ComObject WScript.Shell
-      $result = $shell.Popup($message, 0, 'StudyTrack', 4 + 32 + 256)
+      $result = $shell.Popup($Message, 0, 'StudyTrack', $popupFlags)
       return $result -eq 6
     } catch {
       return $false
     }
+  } finally {
+    if ($null -ne $owner) {
+      try { $owner.Close() } catch { }
+      try { $owner.Dispose() } catch { }
+    }
+  }
+}
+
+function Confirm-Stop {
+  param([int]$Port)
+  return Show-ConfirmDialog -Message "StudyTrack está en marcha en http://127.0.0.1:$Port.`r`n¿Quieres detenerla?"
+}
+
+function Confirm-Uninstall {
+  param([string]$StateDir)
+  $message = "¿Desinstalar StudyTrack definitivamente?`r`n`r`nSe eliminarán:`r`n- node_modules y frontend\dist del proyecto`r`n- $StateDir (estado, registros y datos locales)`r`n`r`nLos datos locales se perderán sin posibilidad de recuperarlos.`r`nSi StudyTrack está en marcha, se detendrá antes de borrar."
+  return Show-ConfirmDialog -Message $message -Warning
+}
+
+function Show-ErrorDialog {
+  param([string]$Message)
+  $owner = $null
+  try {
+    $owner = New-DialogOwner
+    [void][System.Windows.Forms.MessageBox]::Show(
+      $owner,
+      $Message,
+      'StudyTrack',
+      [System.Windows.Forms.MessageBoxButtons]::OK,
+      [System.Windows.Forms.MessageBoxIcon]::Error,
+      [System.Windows.Forms.MessageBoxDefaultButton]::Button1
+    )
+  } catch {
+    try {
+      $shell = New-Object -ComObject WScript.Shell
+      [void]$shell.Popup($Message, 0, 'StudyTrack', 16)
+    } catch { }
   } finally {
     if ($null -ne $owner) {
       try { $owner.Close() } catch { }

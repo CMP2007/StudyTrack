@@ -1,7 +1,7 @@
 # Plan 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
 
 > Spec: specs/016-despliegue-produccion-demo/spec.md
-> Estado: implementado (2026-12-17)
+> Estado: implementado (2026-12-18)
 
 ## Contexto técnico
 
@@ -64,7 +64,7 @@
    - Antes de arrancar valida Node (versión mínima 22.12) y `frontend\dist\index.html`, y comprueba la salud (`200` con `{ status: 'ok', app: 'StudyTrack' }`). Arranca `node backend\src\server.js` oculto con log y PID en `%LOCALAPPDATA%\StudyTrack`, espera a la salud y abre `http://127.0.0.1:<puerto>`. Fuerza `HOST=127.0.0.1`, `STUDYTRACK_DEMO=false`, el puerto elegido y `STUDYTRACK_DATA_DIR` (por defecto una carpeta estable fuera del repositorio, para que los datos sobrevivan a cambios de rama y a `git pull`).
    - `stop.ps1` no mata por PID a ciegas: comprueba que el PID existe, que es `node.exe`, que su línea de comandos contiene `backend\src\server.js`, que coincide con `startedAt` y que el puerto guardado le pertenece; además valida la respuesta de StudyTrack. Si algo no coincide, no detiene el proceso, avisa y limpia el estado caducado (RF-23).
    - `start.ps1` escribe siempre `%LOCALAPPDATA%\StudyTrack\studytrack.log` con versión de Node, puerto elegido, errores, salida del servidor y resultado de la salud. Los `.vbs` no ocultan un fallo: si el arranque termina mal, muestran un aviso visible además del log (RF-24).
-   - `scripts/local/studytrack.vbs` y `stop.vbs`: envoltorios sin ventana para el acceso directo. Un README local explica requisitos, instalación, atajos, logs, datos, puertos, estado y problemas.
+   - `scripts/local/studytrack.vbs` es el envoltorio sin ventana del acceso directo único (retira `stop.vbs` el 2026-12-18). Un README local explica requisitos, instalación, atajos, logs, datos, puertos, estado, desinstalación y problemas.
    - No se reconstruye automáticamente: se documenta `npm ci` y `npm run build` una vez (o tras cambiar código).
 10. **Documentación**: README (demo, modo producción, Render, limitaciones, uso local, semilla, datos, almacenamiento efímero y escritura atómica), AGENTS (comandos, estructura, variable demo), MEMORY al cierre.
 
@@ -98,10 +98,11 @@
 | `scripts/local/studytrack.vbs` | Envoltorio oculto del acceso directo único; alterna inicio y parada mediante `toggle.ps1`. |
 | `scripts/local/toggle.ps1` | Decide entre `start.ps1` y `stop.ps1` según el estado guardado y la salud; bloquea ejecuciones solapadas con un mutex, confirma la detención con No por defecto y muestra el indicador de progreso desde el primer momento. |
 | `scripts/local/statusUi.ps1` | Ventana de progreso con barra animada, aviso breve y diálogo de confirmación con Windows Forms y respaldo de `WScript.Shell`. |
-| `scripts/local/install.ps1` | Comprueba Node/npm, ejecuta `npm ci` y `npm run build` con indicador de fase, registra la salida y avisa del resultado. |
+| `scripts/local/install.ps1` | Comprueba Node/npm, instala con `npm ci --include=dev`, ejecuta `npm run build` y retira las dependencias de desarrollo con `npm prune --omit=dev` con indicador de fase, registra la salida y avisa del resultado. |
 | `scripts/local/install.vbs` | Envoltorio oculto del acceso directo de instalación; propaga el fallo y avisa. |
-| `scripts/local/stop.vbs` | Envoltorio oculto para la parada explícita; llama a `toggle.ps1 -StopOnly` y propaga el fallo con aviso. |
-| `scripts/local/README.md` | Requisitos, uso, puertos, estado, logs y datos del lanzador local. |
+| `scripts/local/uninstall.ps1` | Desinstalación definitiva e idempotente: confirma con No por defecto, detiene StudyTrack con las comprobaciones de seguridad si está en marcha, elimina `node_modules`, `frontend\dist` y `%LOCALAPPDATA%\StudyTrack\`, y avisa de fallos sin dar éxito. |
+| `scripts/local/uninstall.vbs` | Envoltorio oculto del acceso directo de desinstalación; ejecuta `uninstall.ps1`, propaga el fallo y avisa del resultado. |
+| `scripts/local/README.md` | Requisitos, uso, puertos, estado, logs, datos, instalación de producción y desinstalación del lanzador local. |
 | `README.md` | Demo, modo producción, Render, datos efímeros, escritura atómica y uso local. |
 | `AGENTS.md` | Comandos, estructura y variable de demo. |
 | `MEMORY.md` | Estado y decisiones al cierre. |
@@ -124,6 +125,7 @@
 - **Render Blueprint versionado.** Hace reproducible el despliegue y deja la configuración en el repo. Alternativa descartada: configurar solo desde el panel, que no queda documentado.
 - **Lanzador PowerShell + VBS.** Es nativo en Windows, no añade dependencias y permite ejecución oculta con PID. Alternativa descartada: un lanzador Node multiplataforma, que sigue necesitando un envoltorio para el acceso directo y añade más código que probar.
 - **Estado con PID, puerto y hora de inicio.** Permite reconocer el servidor y evita matar un PID reciclado por otro proceso. `stop.ps1` verifica proceso, línea de comandos, hora y puerto antes de detener. Alternativa descartada: guardar solo el PID y confiar en que Windows no lo reutilice.
+- **Desinstalación destructiva con confirmación.** El script de desinstalación elimina las dependencias, el build y la carpeta local de estado, registros y datos, advirtiendo antes que los datos se pierden y usando «No» por defecto; es la única vía documentada para borrar todo. Alternativa descartada: limpiar solo archivos temporales y dejar datos y logs, que no cumple una desinstalación definitiva.
 - **Log y aviso visible.** El `.vbs` no debe ocultar errores; `start.ps1` registra el motivo y el envoltorio muestra un aviso si el arranque falla. Alternativa descartada: ejecución silenciosa sin rastro, que hace imposible diagnosticar Node, build o puerto.
 - **Puerto preferido con reserva.** `27431` queda fuera de los puertos de desarrollo habituales y del rango efímero típico del sistema; `27432–27435` evitan rendirse ante un choque puntual. Se guarda el puerto en el estado para que RF-13 encuentre el servidor en el siguiente arranque. Alternativa descartada: un único puerto fijo (se rinde ante cualquier choque) y un puerto aleatorio (cambia el origen y pierde el `localStorage` en cada arranque).
 - **Sin disco persistente.** El plan free no lo permite y el demo no lo necesita; cada reinicio, redeploy o spin-down borra los JSON y la semilla repuebla. La escritura atómica ya evita archivos a medias. Alternativa descartada: Postgres, que caduca a los 30 días y obliga a reescribir la persistencia.
@@ -149,7 +151,7 @@
 
 ## Ajuste del 2026-12-17
 
-- `studytrack.vbs` delega en `toggle.ps1`: comprueba el puerto guardado con `/api/health`; si responde como StudyTrack pide confirmación (Sí/No, No por defecto) y llama a `stop.ps1` solo si se confirma; si no, llama a `start.ps1`. `stop.vbs` usa `toggle.ps1 -StopOnly` para compartir la confirmación y el indicador sin arrancar nunca la aplicación.
+- `studytrack.vbs` delega en `toggle.ps1`: comprueba el puerto guardado con `/api/health`; si responde como StudyTrack pide confirmación (Sí/No, No por defecto) y llama a `stop.ps1` solo si se confirma; si no, llama a `start.ps1`. `stop.vbs` usaba `toggle.ps1 -StopOnly` para compartir la confirmación y el indicador sin arrancar nunca la aplicación (retirado el 2026-12-18).
 - `toggle.ps1` usa un mutex de Windows para impedir operaciones solapadas: un segundo lanzamiento muestra un aviso de espera y termina sin tocar procesos ni estado. La confirmación y los avisos usan Windows Forms con respaldo de `WScript.Shell`.
 - Durante el inicio y la parada, `toggle.ps1` muestra una ventana pequeña con barra de progreso de Windows Forms («Iniciando StudyTrack…» / «Deteniendo StudyTrack…») y sigue bombeando mensajes mientras espera al proceso hijo; la ventana se cierra siempre en `finally` y, si no se puede mostrar, la operación continúa y queda registrada.
 - Se conservan los reintentos de salud (`toggle.ps1` y `stop.ps1` con 3 intentos de 3 s) y el resto de medidas de RF-27 y RF-28.
@@ -158,6 +160,40 @@
 - Rotación de logs al iniciar a `.prev.log` y `--max-old-space-size=192` para Node.
 - El cronómetro conserva el guardado de RF-19, pero el segundo mostrado vive en `useLiveClock` dentro de `LiveTimerCard`; `useLiveTimer` ya no actualiza estado en cada tick y `App` no se re-renderiza cada segundo.
 - Ajuste posterior de indicadores (2026-12-17): `statusUi.ps1` concentra la ventana de progreso y los diálogos. `toggle.ps1` crea el indicador antes de comprobar el estado, lo actualiza a «Iniciando…»/«Deteniendo…» y lo mantiene al menos 2 s al iniciar (1,5 s al detener). Un segundo lanzamiento usa un aviso breve que se cierra solo (2,5 s) en lugar de un diálogo modal que pueda tapar el indicador. `install.ps1` muestra «Instalando StudyTrack…» y cambia la fase entre `npm ci` y `npm run build` mientras bombea mensajes; los procesos npm se lanzan con `cmd.exe` y la salida se redirige a archivos para conservar el log. `start.ps1` solo consulta `/api/health` en puertos ocupados, lo que reduce el arranque de ~20 s a ~1 s; el indicador mínimo de 2 s evita que pase desapercibido.
+
+## Delta del 2026-12-18 — Instalación local de producción
+
+- **Enfoque.** En `install.ps1`, tras validar Node y npm, ejecutar `npm ci --include=dev` (fase «Instalando dependencias»), `npm run build` (fase «Construyendo la interfaz») y `npm prune --omit=dev` (fase «Retirando dependencias de desarrollo»). Cualquier código de salida distinto de 0 se registra y hace fallar la instalación. Al finalizar, comprobar que `frontend\dist\index.html` existe y dejar el log con el resultado; no tocar los datos locales.
+- **Archivos.** `scripts/local/install.ps1` (tres fases y mensajes), `scripts/local/README.md`, `README.md`, `AGENTS.md` y `MEMORY.md` (flujo de instalación y nota de caché). Sin cambios en `start.ps1`, `stop.ps1`, `toggle.ps1` ni en el backend.
+- **Decisiones.**
+  - **Podar en vez de distribuir `dist`.** El mantenedor elige el flujo más simple desde el zip (una sola acción de instalación) y acepta descargar las dev durante la instalación; la opción de empaquetar `frontend/dist` y usar solo `npm ci --omit=dev` queda fuera de alcance.
+  - **`npm ci --include=dev` explícito.** Garantiza Vite y las demás herramientas de build aunque el entorno tenga `NODE_ENV=production` u otra omisión de dev; después la poda las retira del proyecto.
+  - **`npm prune --omit=dev` y no reinstalar.** Conserva el build ya hecho, es más rápido que borrar `node_modules` y `npm ci --omit=dev`, y se probó con el backend arrancando y respondiendo 200.
+  - **La caché de npm no se limpia desde el instalador.** Vive fuera del proyecto, es regenerable y puede afectar a otros proyectos; se documenta el comando manual opcional.
+- **Riesgos.** El pico de espacio durante la instalación sigue existiendo y la caché de npm puede crecer con cada versión (documentado; `npm cache clean --force` es opcional). Si la poda falla, la instalación falla y no se informa de éxito. Si en Windows se quieren ejecutar tests, lint o E2E harán falta las dependencias de desarrollo (`npm ci`).
+- **Verificación.** Lista manual en Windows con `install.vbs`: `install.log` con las tres fases, `node_modules\vite` y `node_modules\@playwright\test` ausentes, `node_modules\express` presente, `frontend\dist\index.html` presente, arranque local con salud 200 y interfaz servida, y repetición de la instalación sobre una copia ya instalada. `npm test` y `npm run lint` en verde.
+
+## Delta del 2026-12-18 — Desinstalación local y retirada de `stop.vbs`
+
+- **Enfoque.** Añadir `uninstall.vbs` y `uninstall.ps1` en `scripts/local/`, y retirar `stop.vbs` junto con la opción `-StopOnly` de `toggle.ps1`. La desinstalación se ejecuta desde el propio proyecto, no necesita Node ni npm y elimina de forma idempotente:
+  - `node_modules\` y `frontend\dist\` de la raíz del proyecto;
+  - `%LOCALAPPDATA%\StudyTrack\` completo (`state.json`, logs, salidas del servidor, `data\` con las sesiones, temáticas y configuración, y los logs temporales de npm).
+  No elimina el código fuente, la carpeta que contiene el proyecto, los accesos directos que el mantenedor haya creado ni las cachés compartidas (`%LOCALAPPDATA%\npm-cache`, `ms-playwright`); el aviso final indica que el acceso directo y la carpeta del proyecto se borran a mano.
+- **Flujo y seguridad.**
+  - Al ejecutar `uninstall.vbs`, `uninstall.ps1` lee `state.json` y consulta `/api/health` en el puerto guardado para saber si StudyTrack está en marcha. Muestra una confirmación propia (`Confirm-Uninstall` en `statusUi.ps1`, ventana propietaria `TopMost`, botones Sí/No con **No** por defecto) que indica las tres rutas y que los datos locales se perderán sin posibilidad de recuperarlos. Si se cancela, no detiene ni elimina nada y lo registra.
+  - Si la aplicación está en marcha y se confirma, ejecuta `stop.ps1` (misma verificación de proceso, línea de comandos, hora, puerto y salud) con el indicador de progreso y, si la parada falla, se detiene y no elimina ningún archivo. Si no está en marcha, continúa directamente.
+  - Mientras elimina muestra el indicador «Desinstalando StudyTrack…». Cada ruta se comprueba antes de borrarse (si ya no existe, se ignora para permitir ejecutar la desinstalación dos veces) y se comprueba después que ya no existe. Si alguna eliminación falla o la ruta permanece, registra el motivo en `uninstall.log` si `%LOCALAPPDATA%\StudyTrack\` sigue existiendo, muestra un aviso con las rutas que permanecen y termina con error.
+  - Si todo se elimina, no queda registro local (se borra con la carpeta) y el diálogo final indica que la desinstalación terminó y que hay que borrar a mano el acceso directo y la carpeta del proyecto. `uninstall.vbs` propaga el fallo con un aviso visible, igual que `install.vbs`.
+- **`stop.vbs` y `-StopOnly`.** `studytrack.vbs` ya alterna inicio y parada y pide confirmación antes de detener; mantener un segundo acceso directo solo para detener era redundante. Se elimina `scripts/local/stop.vbs`, se retira `param([switch]$StopOnly)` y sus ramas de `toggle.ps1`, y se actualizan las referencias de `README.md`, `AGENTS.md`, `scripts/local/README.md`, spec, plan y `MEMORY.md`. Las tareas y notas históricas que mencionan `stop.vbs` se conservan como registro o se anotan como retiradas.
+- **Archivos.** Nuevos: `scripts/local/uninstall.ps1`, `scripts/local/uninstall.vbs`. Modificados: `scripts/local/toggle.ps1`, `scripts/local/statusUi.ps1` (diálogo de confirmación de desinstalación), `scripts/local/README.md`, `README.md`, `AGENTS.md`, `MEMORY.md`, spec, plan y tareas. Eliminado: `scripts/local/stop.vbs`.
+- **Decisiones.**
+  - **Borrar datos locales incluidos.** Forma parte de una desinstalación definitiva solicitada por el mantenedor; la confirmación lo advierte de forma explícita y usa «No» por defecto. Alternativa descartada: conservar `data\` por defecto, que dejaría residuos y contradiría «eliminar todos los archivos residuales».
+  - **No borrar la carpeta del proyecto ni los accesos directos.** El script vive dentro del proyecto y Windows no permite eliminar de forma fiable la carpeta en uso; el lanzador tampoco crea accesos directos, así que no hay una ubicación conocida que borrar. Se indica al mantenedor qué queda por borrar a mano.
+  - **No tocar las cachés compartidas.** `%LOCALAPPDATA%\npm-cache` y `ms-playwright` las usan otros proyectos y herramientas; no son residuos exclusivos de StudyTrack. Se documenta el comando manual opcional.
+  - **Confirmación y parada segura.** La desinstalación reutiliza las comprobaciones de `stop.ps1` y el diálogo `TopMost` de `statusUi.ps1` para no matar un PID ajeno ni quedar detrás del navegador. Alternativa descartada: borrar directamente sin comprobar si el servidor sigue escribiendo.
+  - **Retirar `-StopOnly`.** Sin `stop.vbs` no tiene llamadores; se elimina para que `toggle.ps1` tenga un solo flujo (alternar) y no quede código muerto. Alternativa descartada: conservar la opción por si se usaba desde fuera, sin documentación ni necesidad real.
+- **Riesgos.** La desinstalación es destructiva por diseño; la confirmación con «No» por defecto y la cancelación sin efectos mitigan el error. Un archivo bloqueado (por ejemplo, un proceso externo abriendo `node_modules` o `data`) impide completar y se informa. `uninstall.ps1` no requiere Node, así que funciona aunque se haya desinstalado Node o falle la instalación. No se ejecuta en CI (es específico de Windows) y se verifica con la lista manual.
+- **Verificación.** Lista manual en Windows con `uninstall.vbs`: cancelar la confirmación con la app en marcha y parada (no se toca nada), confirmar con la app en marcha (se detiene con verificación y luego se borra), confirmar con la app parada y con Node ausente, comprobar que desaparecen `node_modules`, `frontend\dist` y `%LOCALAPPDATA%\StudyTrack\` (incluidos `data\` y logs), que el código fuente y las cachés de npm/Playwright siguen, repetir `uninstall.vbs` sin error (idempotente), y simular un archivo bloqueado para ver el aviso de fallo y la ruta que permanece. Comprobar que `stop.vbs` ya no existe y que `studytrack.vbs` inicia y detiene con confirmación. `npm test` y `npm run lint` en verde.
 
 ## Verificación contra la constitución
 
@@ -189,7 +225,9 @@
 | RF-10 | La semilla lanza error: se registra y el arranque continúa. |
 | RF-12 a RF-17 y RF-23 a RF-24 | Lista manual en Windows: arrancar, reabrir, detener, datos locales, Node ausente o antiguo, puerto preferido libre, puerto preferido ocupado por otro servicio, StudyTrack ya en un puerto de reserva, estado caducado, PID reutilizado por otro proceso, todos los puertos ocupados, fallo visible en log y ruta con espacios. |
 | RF-25 a RF-28 | Lista manual en Windows: ejecutar `studytrack.vbs` dos veces (inicia, confirma y detiene), cancelar la confirmación, `install.vbs` con y sin build previo (con indicador de fase visible), arranque con logs anteriores (`.prev.log`), límite de heap activo y parada con el equipo cargado. |
-| RF-29 y RF-30 | Lista manual en Windows: indicador visible desde el inicio al iniciar, detener e instalar (mantenido al menos 2 s al iniciar y cerrándose al terminar o fallar), doble clic durante el arranque o la parada que solo muestra un aviso breve sin lanzar un segundo servidor ni modificar `state.json`, y `stop.vbs` con la aplicación apagada. |
+| RF-29 y RF-30 | Lista manual en Windows: indicador visible desde el inicio al iniciar, detener e instalar (mantenido al menos 2 s al iniciar y cerrándose al terminar o fallar), y doble clic durante el arranque o la parada que solo muestra un aviso breve sin lanzar un segundo servidor ni modificar `state.json`. |
+| RF-26, RF-31 y RF-32 | Lista manual en Windows: `install.vbs` con el proceso completo (tres fases en el indicador y en `install.log`), `node_modules` sin `vite` ni `@playwright/test`, `express` presente, `frontend\dist\index.html` presente, arranque con salud 200 e interfaz, repetición de la instalación y fallo simulado de la poda con aviso y sin éxito. |
+| RF-33 a RF-37 | Lista manual en Windows: `uninstall.vbs` cancelado (con app en marcha y parada, no toca nada), confirmado con app en marcha (detiene con verificación y borra), confirmado con app parada y sin Node, rutas eliminadas (`node_modules`, `frontend\dist` y `%LOCALAPPDATA%\StudyTrack\` con `data\` y logs), código fuente y cachés compartidas intactas, repetición idempotente, archivo bloqueado que muestra aviso y ruta que permanece, y `stop.vbs` ausente. |
 | Demo en Render | Lista manual: despliegue desde `main`, `/api/health`, URL poblada, escritura permitida, reinicio/redeploy/spin-down que borra los JSON y semilla que repuebla. |
 | RF-18 | `npm run dev`, `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e` siguen en verde. |
 

@@ -1,7 +1,7 @@
 # Tasks 016 — Modo producción, demo pública y uso local sin entorno de desarrollo
 
 > Spec: specs/016-despliegue-produccion-demo/spec.md · Plan: specs/016-despliegue-produccion-demo/plan.md
-> Estado: completada (2026-12-17)
+> Estado: completada (2026-12-18)
 
 Cada tarea es un cambio pequeño y verificable. El campo «Test» indica qué prueba debe existir
 antes de dar la tarea por hecha; si el test no falla sin el cambio (rojo), la tarea no está
@@ -146,8 +146,25 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 - Test: lista manual en Windows de RF-26, RF-29 y RF-30 (indicador al iniciar, detener e instalar; inicio rápido; segundo lanzamiento); `npm test` y `npm run lint`.
 - Hecho cuando: el indicador de inicio se ve siempre y la instalación muestra la fase en curso sin dependencias nuevas.
 
+## T14 — Instalación local de producción (2026-12-18)
+
+- [x] Añadir a `install.ps1` la fase de poda con `npm prune --omit=dev` después de `npm run build` y asegurar que `npm ci --include=dev` instala las herramientas de build. (Hecho el 2026-12-18: tres fases con log independiente y fallo explícito si cualquiera devuelve código distinto de 0.)
+- [x] Mostrar la nueva fase en el indicador y en `install.log`; si la poda falla, registrar el motivo y hacer fallar la instalación sin dar éxito. (Hecho el 2026-12-18: mensajes «Instalando dependencias», «Construyendo la interfaz» y «Retirando dependencias de desarrollo»; comprobación final de `frontend\dist\index.html`.)
+- [x] Actualizar `scripts/local/README.md`, `README.md`, `AGENTS.md` y `MEMORY.md` con el flujo de instalación de producción local y la caché de npm. (Hecho el 2026-12-18.)
+- Test: lista manual en Windows de RF-26, RF-31 y RF-32; `npm test` y `npm run lint`. (Verificado en la copia Windows el 2026-12-18: `install.vbs` completo con las tres fases en `install.log`, `node_modules` de 12 MB con `express` y sin `vite` ni `@playwright/test`, `frontend\dist\index.html`, arranque con salud 200 e interfaz servida; el fallo de poda se cubre por el mismo camino de error que las otras fases.)
+- Hecho cuando: `install.log` muestra las tres fases, `node_modules` no contiene `vite` ni `@playwright/test` y sí `express`, `frontend\dist\index.html` existe, el backend arranca con salud 200 sirviendo la interfaz, la instalación se puede repetir y un fallo de poda se comunica sin marcar éxito. (Completado el 2026-12-18; instalación repetida sobre la copia ya instalada y restaurada tras las pruebas.)
+
+## T15 — Desinstalación local y retirada de `stop.vbs` (2026-12-18)
+
+- [x] Retirar `scripts/local/stop.vbs` y la opción `-StopOnly` de `scripts/local/toggle.ps1`, manteniendo el flujo único de alternancia con confirmación. (Hecho el 2026-12-18; sin referencias activas en código ni documentación.)
+- [x] Añadir `scripts/local/statusUi.ps1` el diálogo `Confirm-Uninstall` (ventana propietaria TopMost, Sí/No con No por defecto) con aviso explícito de que se borran datos locales, estado, registros, `node_modules` y `frontend\dist`. (Hecho el 2026-12-18; `Show-ConfirmDialog` y `New-DialogOwner` comparten el patrón `Show()/Hide()/Show()` con `Confirm-Stop` y `Show-ErrorDialog`.)
+- [x] Crear `scripts/local/uninstall.ps1` y `scripts/local/uninstall.vbs`: detectar si StudyTrack está en marcha (estado + salud), confirmar antes de nada, detener con `stop.ps1` si está activa y se confirma, eliminar `node_modules`, `frontend\dist` y `%LOCALAPPDATA%\StudyTrack\` de forma idempotente, comprobar que desaparecen, avisar de fallos con las rutas que permanecen y no tocar código fuente, accesos directos ni cachés compartidas. (Hecho el 2026-12-18; códigos 0/2/3 coordinados con `uninstall.vbs` para no duplicar diálogos.)
+- [x] Actualizar `scripts/local/README.md`, `README.md`, `AGENTS.md` y `MEMORY.md` con la desinstalación definitiva y sin referencias activas a `stop.vbs`. (Hecho el 2026-12-18.)
+- Test: lista manual en Windows de RF-33 a RF-37 (cancelar con app en marcha y parada, confirmar con app en marcha y parada, sin Node, rutas eliminadas, cachés intactas, repetición idempotente, fallo por archivo bloqueado con aviso y ruta que permanece) y comprobar que `studytrack.vbs` inicia y detiene con confirmación; `npm test` y `npm run lint`. (Verificado en la copia Windows el 2026-12-18: cancelar no toca nada; confirmar con la app en marcha la detiene y borra las tres rutas; segunda ejecución sin nada termina bien; archivos bloqueados en `node_modules` y en la carpeta local hacen fallar con código 2, aviso con las rutas permanentes y `uninstall.log`, y el reintento tras liberarlos completa; cachés de npm y Playwright intactas; `studytrack.vbs` inicia y detiene con confirmación.)
+- Hecho cuando: la desinstalación elimina los residuos y datos locales solo tras confirmación, detiene antes con seguridad, informa de cualquier ruta que permanezca, `stop.vbs` ya no existe y no queda código muerto en `toggle.ps1`. (Completado el 2026-12-18; la copia Windows quedó restaurada con los datos semilla y la instalación de producción.)
+
 ## Orden y dependencias
 
 T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10.
 
-T0 protege los datos antes de tocar código. T1 está hecho. T2 es la base de T3 y T7. T3 crea `startServer` y su test de humo; T5 lo amplía con la siembra demo. T4 define la semilla que usa T5; T5 debe estar antes de T7 para que el demo arranque poblado (el límite de T6 se retiró el 2026-12-17). T8 depende de T2 y T3. T9 y T10 cierran el conjunto. T11 a T13 ajustan el lanzador local y el rendimiento del cronómetro.
+T0 protege los datos antes de tocar código. T1 está hecho. T2 es la base de T3 y T7. T3 crea `startServer` y su test de humo; T5 lo amplía con la siembra demo. T4 define la semilla que usa T5; T5 debe estar antes de T7 para que el demo arranque poblado (el límite de T6 se retiró el 2026-12-17). T8 depende de T2 y T3. T9 y T10 cierran el conjunto. T11 a T13 ajustan el lanzador local y el rendimiento del cronómetro. T14 ajusta la instalación local; T15 añade la desinstalación y retira `stop.vbs`; ambas dependen de T11 y T13 y son independientes entre sí.

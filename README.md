@@ -291,17 +291,24 @@ El lanzador nativo está en [`scripts/local/`](scripts/local/README.md) (PowerSh
 dependencias ni WSL):
 
 - Crea un único acceso directo a `scripts/local/studytrack.vbs`: alterna entre iniciar y detener
-  StudyTrack. De forma opcional, `scripts/local/stop.vbs` fuerza la detención. Al iniciar muestra
-  el indicador de progreso desde el primer momento; si ya está en marcha, pide confirmación antes
-  de detenerla (con **No** por defecto) y muestra otro indicador mientras se cierra. Un segundo
-  clic durante una operación en curso solo muestra un aviso breve en la esquina inferior derecha
-  que se cierra solo. La confirmación de parada se muestra como ventana superior para no quedar
-  detrás del navegador. El inicio oculto arranca el servidor y abre el navegador; la detención
-  verifica antes que el proceso sea StudyTrack, lo cierra y libera el puerto.
-- `scripts/local/install.vbs` ejecuta `npm ci` y `npm run build` con una ventana de progreso
-  mientras instala dependencias y construye la interfaz, y avisa al terminar o si falla. Requiere
-  Node.js 22.12.0 o superior en el `PATH`. Si cambias el código, vuelve a ejecutarlo y reinicia;
-  el lanzador no reconstruye solo.
+  StudyTrack. Al iniciar muestra el indicador de progreso desde el primer momento; si ya está en
+  marcha, pide confirmación antes de detenerla (con **No** por defecto) y muestra otro indicador
+  mientras se cierra. Un segundo clic durante una operación en curso solo muestra un aviso breve
+  en la esquina inferior derecha que se cierra solo. La confirmación de parada se muestra como
+  ventana superior para no quedar detrás del navegador. El inicio oculto arranca el servidor y
+  abre el navegador; la detención verifica antes que el proceso sea StudyTrack, lo cierra y libera
+  el puerto.
+- `scripts/local/install.vbs` ejecuta `npm ci --include=dev`, `npm run build` y
+  `npm prune --omit=dev` con una ventana de progreso mientras instala dependencias, construye la
+  interfaz y retira las dependencias de desarrollo para dejar solo las de producción, y avisa al
+  terminar o si falla. Requiere Node.js 22.12.0 o superior en el `PATH`. Si cambias el código,
+  vuelve a ejecutarlo y reinicia; el lanzador no reconstruye solo.
+- `scripts/local/uninstall.vbs` elimina StudyTrack de forma definitiva: pide confirmación (con
+  **No** por defecto), detiene la aplicación con las comprobaciones de seguridad si está en
+  marcha, y borra `node_modules\`, `frontend\dist\` y `%LOCALAPPDATA%\StudyTrack\` completo
+  (estado, registros y datos locales). No toca el código fuente, los accesos directos ni las
+  cachés compartidas de npm o Playwright; estos dos últimos se borran a mano. Es idempotente y,
+  si algún archivo está bloqueado, avisa de las rutas que permanecen sin dar éxito.
 - El servidor local se lanza con `--max-old-space-size=192`. Los logs se rotan al iniciar a
   `.prev.log`, las comprobaciones de salud reintentan con márgenes más amplios para tolerar
   equipos saturados y el arranque omite las comprobaciones en puertos libres para ser más rápido.
@@ -313,9 +320,10 @@ dependencias ni WSL):
   `HOST=127.0.0.1` y `STUDYTRACK_DEMO=false`: nunca siembra automáticamente en local. Si vienes de
   WSL, copia a mano los JSON de `backend/data/` a esa carpeta antes de usar el acceso directo.
 - `%LOCALAPPDATA%\StudyTrack\` guarda también `state.json` (PID, puerto y hora de inicio),
-  `studytrack.log` y las salidas del servidor. Los `.vbs` muestran un aviso visible si el arranque
-  o la detención fallan. Si se usa un puerto de reserva, el `localStorage` del navegador (cronómetro
-  y periodo recordado) empieza vacío en ese origen; los datos de la aplicación se conservan.
+  `studytrack.log`, los logs de instalación y las salidas del servidor. Los `.vbs` muestran un
+  aviso visible si el arranque, la detención, la instalación o la desinstalación fallan. Si se usa
+  un puerto de reserva, el `localStorage` del navegador (cronómetro y periodo recordado) empieza
+  vacío en ese origen; los datos de la aplicación se conservan.
 - Detalles de instalación, problemas frecuentes y comprobaciones en
   [`scripts/local/README.md`](scripts/local/README.md).
 
