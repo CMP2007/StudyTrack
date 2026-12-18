@@ -49,6 +49,11 @@ function New-StatusForm {
   [void]$form.Controls.Add($label)
   [void]$form.Controls.Add($progress)
 
+  # Los .vbs arrancan PowerShell con Run(..., 0), es decir, con SW_HIDE.
+  # Windows aplica ese SW_HIDE al primer ShowWindow de la ventana y el primer
+  # Show() no llega a verse; ocultar y volver a mostrar ya usa SW_SHOW normal.
+  $form.Show()
+  $form.Hide()
   $form.Show()
   $form.TopMost = $true
   $form.Activate()
@@ -116,6 +121,8 @@ function Confirm-Stop {
     $owner.StartPosition = [System.Windows.Forms.FormStartPosition]::CenterScreen
     $owner.ClientSize = New-Object System.Drawing.Size(1, 1)
     $owner.Opacity = 0
+    $owner.Show()
+    $owner.Hide()
     $owner.Show()
     $owner.Activate()
     [System.Windows.Forms.Application]::DoEvents()

@@ -128,3 +128,8 @@ Problemas frecuentes:
 - **No aparece el indicador de progreso:** Windows Forms podría no estar disponible en el equipo;
   el lanzador lo registra en `studytrack.log` o `install.log` y la operación continúa igualmente.
   El aviso final de error o de instalación completada sigue apareciendo.
+
+Nota de mantenimiento: los `.vbs` lanzan PowerShell con `WshShell.Run(..., 0)` (ventana oculta).
+Windows aplica ese `SW_HIDE` al primer `ShowWindow` del proceso, así que el primer `Show()` de un
+formulario no llega a verse aunque no dé error. Por eso `New-StatusForm` (y la ventana propietaria
+de `Confirm-Stop`) hacen `Show()`, `Hide()` y `Show()`; no quitar ese segundo `Show()`.
