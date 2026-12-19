@@ -277,16 +277,17 @@ describe('duración a 375 px (RF-7 y RF-8)', () => {
 });
 
 describe('notas y alineación de la fila (RF-9, RF-16, RF-19 y RF-20)', () => {
-  it('ocupa el ancho disponible y centra las acciones en la fila', () => {
+  it('ocupa el ancho disponible, reserva aire antes de las acciones y centra las acciones en la fila', () => {
     const sessions = cssSource('sessions.css');
     const main = ruleBody(sessions, '.session__main');
 
     expect(ruleBody(sessions, '.session')).toContain('align-items: center');
     expect(main).toContain('flex: 1');
     expect(main).toContain('min-width: 0');
+    expect(main).toContain('padding-right: 64px');
   });
 
-  it('reduce la nota a una línea con desvanecido y control superpuesto', () => {
+  it('reduce la nota a una línea con desvanecido y control debajo', () => {
     const sessions = cssSource('sessions.css');
     const text = ruleBody(sessions, '.session__notes-text');
     const fade = ruleBody(
@@ -303,9 +304,10 @@ describe('notas y alineación de la fila (RF-9, RF-16, RF-19 y RF-20)', () => {
     expect(fade).toContain('var(--note-fade-width)');
     expect(fade).toContain('linear-gradient');
     expect(fade).toContain('var(--surface)');
-    expect(toggle).toContain('position: absolute');
-    expect(toggle).toContain('left: 0');
-    expect(toggle).toContain('bottom: 0');
+    expect(fade).toContain('height: 1.5em');
+    expect(toggle).not.toContain('position: absolute');
+    expect(toggle).toContain('display: block');
+    expect(toggle).toContain('margin-top: 8px');
   });
 
   it('expande la nota con saltos de línea y el control debajo', () => {
@@ -324,6 +326,7 @@ describe('notas y alineación de la fila (RF-9, RF-16, RF-19 y RF-20)', () => {
     const media = sessions.slice(sessions.indexOf('@media (max-width: 560px)'));
 
     expect(ruleBody(media, '.session')).toContain('align-items: stretch');
+    expect(ruleBody(media, '.session__main')).toContain('padding-right: 0');
   });
 });
 
