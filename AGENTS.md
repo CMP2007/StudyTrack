@@ -4,11 +4,11 @@ Guía para agentes de IA que trabajen en este repositorio. Léela antes de tocar
 
 ## Jerarquía documental
 
-`docs/constitution.md` contiene los principios innegociables y **prevalece sobre todo**. `README.md` es la fuente oficial de funcionalidades, reglas de dominio, modelo y API. `AGENTS.md` es la guía operativa: cómo aplicar los principios (capas, tests, convenciones, flujo y comandos). Ante conflicto, se sigue la constitución y se corrige este documento. `AGENTS.md` no duplica reglas de negocio: remite a `README.md`.
+`docs/constitution.md` contiene los principios innegociables y **prevalece sobre todo**. `docs/REFERENCIA.md` es la fuente oficial de funcionalidades, reglas de dominio, modelo y API. `README.md` es la presentación del proyecto y la guía de puesta en marcha (demo, capturas, arquitectura y ejecución local). `AGENTS.md` es la guía operativa: cómo aplicar los principios (capas, tests, convenciones, flujo y comandos). Ante conflicto, se sigue la constitución y se corrige este documento. `AGENTS.md` no duplica reglas de negocio: remite a `docs/REFERENCIA.md`.
 
 ## Descripción del proyecto
 
-**StudyTrack**: aplicación para el control de horas de estudio. Ver [`README.md`](README.md) para funcionalidades, reglas y modelo; esta guía explica cómo trabajar con el repositorio.
+**StudyTrack**: aplicación para el control de horas de estudio. Ver [`README.md`](README.md) para la presentación y puesta en marcha y [`docs/REFERENCIA.md`](docs/REFERENCIA.md) para funcionalidades, reglas y modelo; esta guía explica cómo trabajar con el repositorio.
 
 - **Frontend**: React 19 + Vite (JavaScript/JSX).
 - **Backend**: Node.js + Express 5.
@@ -62,6 +62,8 @@ Un archivo = una responsabilidad. Nada de mezclar funcionalidades o roles en un 
 ```
 .opencode/commands/            # comandos del proyecto y protocols/ (clarification, validation)
 docs/constitution.md           # principios innegociables
+docs/REFERENCIA.md             # referencia oficial: funcionalidades, reglas, modelo y API
+docs/screenshots/              # capturas usadas en el README
 specs/
   _templates/                  # plantillas de spec, plan y tareas
   <NNN>-<slug>/                # spec.md (qué), plan.md (cómo), tasks.md (pasos)
@@ -118,9 +120,9 @@ frontend/src/
   styles/                      # hojas por responsabilidad; index.css fija el orden
 ```
 
-### Modelo, reglas y API (fuente oficial: [`README.md`](README.md))
+### Modelo, reglas y API (fuente oficial: [`docs/REFERENCIA.md`](docs/REFERENCIA.md))
 
-Reglas de negocio, modelo (`Theme`, `Session` con `themeId`/`themeName` y `Settings`) y endpoints (`/api/health`, `/api/sessions`, `/api/themes`, `/api/settings`, `/api/seed`, `/api/stats`) se mantienen en `README.md`. Esta guía conserva lo operativo: capas, convenciones y flujo SDD.
+Reglas de negocio, modelo (`Theme`, `Session` con `themeId`/`themeName` y `Settings`) y endpoints (`/api/health`, `/api/sessions`, `/api/themes`, `/api/settings`, `/api/seed`, `/api/stats`) se mantienen en [`docs/REFERENCIA.md`](docs/REFERENCIA.md). Esta guía conserva lo operativo: capas, convenciones y flujo SDD.
 
 ## Convenciones de código
 
@@ -158,7 +160,7 @@ Aplican los principios de [`docs/constitution.md`](docs/constitution.md); si hay
 3. **Un archivo, una responsabilidad**: no mezclar funcionalidades ni roles (principio 3).
 4. **Validación**: valida toda entrada del usuario en el backend antes de usarla.
 5. **Persistencia**: datos en `backend/data/*.json` (ignorados por git), nunca solo en memoria; IDs estables; escritura atómica y fallo ante JSON corrupto o incoherente (principio 5). En el demo público el almacenamiento es efímero y solo contiene datos sintéticos.
-6. **Documentación**: al añadir funcionalidad, actualiza `README.md`; `AGENTS.md` solo si cambian estructura, convenciones o comandos; `MEMORY.md` si aporta valor.
+6. **Documentación**: al añadir funcionalidad, actualiza `docs/REFERENCIA.md` (reglas, modelo y API) y `README.md` si cambia la presentación, la demo o el arranque; `AGENTS.md` solo si cambian estructura, convenciones o comandos; `MEMORY.md` si aporta valor.
 7. **Spec**: funcionalidad o cambio de comportamiento → `/feature` desde `specs/_templates/`, con spec aprobada antes de codificar. Bugs, docs y refactors sin cambio observable no requieren spec (principio 2). `/task` no salta el gate; un requisito nuevo va por `/change` o `/feature`.
 8. **Puerta de calidad**: `npm test` y `npm run lint` en verde antes de terminar (principio 4).
 9. **Clarificación**: antes de aprobar spec, plan o tareas, aplica `protocols/clarification.md`; `/feature` lo hace en cada etapa y `/clarify` permite reanalizar a mano. Un bloqueante se resuelve antes de avanzar.
