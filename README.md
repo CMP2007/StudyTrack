@@ -17,6 +17,11 @@ calendario de actividad.
 > reinicia al dormir o redesplegar y cualquier visitante puede editar los datos, así que no introduzcas
 > información personal.
 
+**Enfoque de ingeniería:** proyecto desarrollado mediante Spec-Driven Development (SDD) con agentes de
+código supervisados. La implementación se delegó a agentes a partir de especificaciones aprobadas,
+mientras que la arquitectura, los contratos en runtime, la orquestación de contexto/modelos y la
+validación por tests y mutaciones fueron dirigidas y auditadas por mí.
+
 ## Capturas
 
 ![Vista de Inicio: meta del día, racha, resumen semanal y calendario de actividad](docs/screenshots/inicio.png)
@@ -147,6 +152,9 @@ El detalle de reglas, modelo y respuestas está en [`docs/REFERENCIA.md`](docs/R
   nunca en el repositorio; la demo pública usa exclusivamente datos sintéticos y efímeros.
 
 ## Cómo ejecutarlo en local
+
+Todos los comandos de esta guía se ejecutan desde la raíz del repositorio, la carpeta que contiene
+`package.json`.
 
 ### Requisitos
 
@@ -282,11 +290,17 @@ eso no forma parte de `npm test`.
 ### 6. Uso en Windows sin entorno de desarrollo
 
 Si solo quieres usar StudyTrack en Windows con doble clic, sin abrir una terminal ni WSL, el proyecto
-incluye un lanzador en [`scripts/local/`](scripts/local/README.md) escrito en PowerShell y VBScript.
-`install.vbs` instala y construye la aplicación con una ventana de progreso y crea los accesos directos
-`StudyTrack`, `Instalar StudyTrack` y `Desinstalar StudyTrack`; `studytrack.vbs` alterna entre iniciar y
-detener la aplicación y guarda los datos en `%LOCALAPPDATA%\StudyTrack\data`. La instalación, el
-desinstalador y la solución de problemas están documentados en [`scripts/local/README.md`](scripts/local/README.md).
+incluye un lanzador en `scripts\local\` escrito en PowerShell y VBScript. Desde la raíz del repositorio:
+
+- `scripts\local\install.vbs` instala y construye la aplicación con una ventana de progreso y crea los
+  accesos directos `StudyTrack`, `Instalar StudyTrack` y `Desinstalar StudyTrack`.
+- `scripts\local\studytrack.vbs` alterna entre iniciar y detener la aplicación y guarda los datos en
+  `%LOCALAPPDATA%\StudyTrack\data`.
+- `scripts\local\uninstall.vbs` detiene la aplicación si está en marcha y elimina las dependencias, el
+  build y los datos locales.
+
+La instalación, el uso y la solución de problemas están documentados en
+[`scripts/local/README.md`](scripts/local/README.md).
 
 ### Problemas frecuentes
 
@@ -336,6 +350,10 @@ desinstalador y la solución de problemas están documentados en [`scripts/local
 │   └── domain-themes/      Normalización, duplicados y orden de temáticas
 ├── e2e/                    Suite Playwright y configuración de sus servidores
 ├── scripts/local/          Lanzador local de Windows (PowerShell + VBScript)
+│   ├── install.vbs         Instala, construye y crea los accesos directos
+│   ├── studytrack.vbs      Inicia o detiene la aplicación con doble clic
+│   ├── uninstall.vbs       Desinstala y limpia los datos locales
+│   └── README.md           Instalación, uso y solución de problemas
 ├── docs/                   Constitución, referencia técnica y capturas
 ├── specs/                  Especificaciones SDD (001–016)
 └── render.yaml             Blueprint de Render
@@ -372,7 +390,7 @@ validación humana:
 - Contrato de datos en runtime y reglas compartidas entre frontend y backend.
 - Metodología SDD: constitución, specs, plantillas y puertas de clarificación y validación.
 - Configuración de los agentes: `AGENTS.md`, MCP, skills versionadas en `.agents/skills/`, comandos de
-  `.opencode/commands/` y routing de modelos y proveedores.
+  `.opencode/commands/` y orquestación de contexto/modelos y proveedores.
 - Revisión de diffs, decisiones de alcance, tests y mutaciones por reversión; despliegue y demo.
 
 **Autor:** [CMP2007](https://github.com/CMP2007).
