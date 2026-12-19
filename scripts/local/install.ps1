@@ -10,6 +10,8 @@ if ([string]::IsNullOrWhiteSpace($LocalAppData)) {
 }
 $StateDir = Join-Path $LocalAppData 'StudyTrack'
 $LogPath = Join-Path $StateDir 'install.log'
+$DesktopDir = [Environment]::GetFolderPath('Desktop')
+$IconPath = Join-Path $RepoRoot 'frontend\public\favicon.ico'
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 function Initialize-StateDir {
@@ -36,6 +38,52 @@ function Write-Log {
   param([string]$Message)
   $timestamp = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
   [System.IO.File]::AppendAllText($LogPath, "[$timestamp] $Message`r`n", $Utf8NoBom)
+}
+
+function Set-StudyTrackShortcuts {
+  if ([string]::IsNullOrWhiteSpace($DesktopDir) -or -not (Test-Path -LiteralPath $DesktopDir)) {
+    throw 'No se encontró la carpeta del Escritorio.'
+  }
+  if (-not (Test-Path -LiteralPath $IconPath)) {
+    throw "No se encontró el icono $IconPath."
+  }
+  $wscriptPath = Join-Path $env:SystemRoot 'System32\wscript.exe'
+  if (-not (Test-Path -LiteralPath $wscriptPath)) {
+    throw "No se encontró wscript.exe en $wscriptPath."
+  }
+
+  $shortcuts = @(
+    [pscustomobject]@{
+      Path = Join-Path $DesktopDir 'StudyTrack.lnk'
+      Script = Join-Path $ScriptDir 'studytrack.vbs'
+      Description = 'Iniciar o detener StudyTrack'
+    },
+    [pscustomobject]@{
+      Path = Join-Path $RepoRoot 'Instalar StudyTrack.lnk'
+      Script = Join-Path $ScriptDir 'install.vbs'
+      Description = 'Instalar StudyTrack'
+    },
+    [pscustomobject]@{
+      Path = Join-Path $RepoRoot 'Desinstalar StudyTrack.lnk'
+      Script = Join-Path $ScriptDir 'uninstall.vbs'
+      Description = 'Desinstalar StudyTrack'
+    }
+  )
+
+  $shell = New-Object -ComObject WScript.Shell
+  foreach ($item in $shortcuts) {
+    if (-not (Test-Path -LiteralPath $item.Script)) {
+      throw "No se encontró el script $($item.Script)."
+    }
+    $shortcut = $shell.CreateShortcut($item.Path)
+    $shortcut.TargetPath = $wscriptPath
+    $shortcut.Arguments = "`"$($item.Script)`""
+    $shortcut.WorkingDirectory = $ScriptDir
+    $shortcut.Description = $item.Description
+    $shortcut.IconLocation = "$IconPath,0"
+    $shortcut.Save()
+    Write-Log "Acceso directo creado o actualizado: $($item.Path)"
+  }
 }
 
 $script:InstallStatus = $null
@@ -210,6 +258,13 @@ try {
   $indexPath = Join-Path $RepoRoot 'frontend\dist\index.html'
   if (-not (Test-Path -LiteralPath $indexPath)) {
     Fail "La instalación terminó pero falta $indexPath."
+  }
+
+  Set-StatusMessage -Status $script:InstallStatus -Message "Instalando StudyTrack...`r`nCreando accesos directos con el icono."
+  try {
+    Set-StudyTrackShortcuts
+  } catch {
+    Fail "No se pudieron crear los accesos directos: $($_.Exception.Message)"
   }
 
   Close-StatusForm -Status $script:InstallStatus

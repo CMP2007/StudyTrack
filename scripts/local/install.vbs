@@ -24,4 +24,5 @@ If exitCode <> 0 Then
 End If
 
 MsgBox "StudyTrack instalado y construido correctamente." & vbCrLf & _
-       "Ya puedes usar studytrack.vbs para iniciar o detener StudyTrack.", vbInformation, "StudyTrack"
+       "Se han creado o actualizado los accesos directos con el icono de StudyTrack." & vbCrLf & _
+       "Usa StudyTrack del Escritorio para iniciar o detener la aplicación.", vbInformation, "StudyTrack"

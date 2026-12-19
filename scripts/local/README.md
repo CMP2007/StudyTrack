@@ -35,11 +35,18 @@ Usa PowerShell y VBScript incluidos en Windows; no añade dependencias.
    y la próxima instalación volverá a descargar lo que necesite. Si vas a ejecutar `npm test`,
    lint o E2E en Windows harán falta las dependencias de desarrollo (`npm ci`).
 
-2. Crea **un único acceso directo** en el Escritorio o en Inicio apuntando a
-   `scripts\local\studytrack.vbs`. Ese acceso directo **alterna** entre iniciar y detener la
-   aplicación según su estado; no hace falta un segundo acceso para detener.
+2. Al terminar una instalación correcta, `install.ps1` crea o actualiza estos accesos directos con
+   el icono de StudyTrack (`frontend\public\favicon.ico`):
+   - **`StudyTrack`** en el Escritorio: apunta a `scripts\local\studytrack.vbs` y **alterna**
+     entre iniciar y detener la aplicación según su estado; no hace falta un segundo acceso para
+     detener.
+   - **`Instalar StudyTrack`** y **`Desinstalar StudyTrack`** en la raíz del proyecto: apuntan a
+     `scripts\local\install.vbs` y `scripts\local\uninstall.vbs`.
 
-No crea ni modifica accesos directos por sí solo. Funciona con rutas que contienen espacios.
+   Los `.lnk` generados se ignoran en git (`*.lnk`). Los archivos `.vbs` sueltos conservan el
+   icono genérico de VBScript; el icono del logo se ve en los accesos directos. Si mueves la
+   carpeta del proyecto, vuelve a ejecutar `install.vbs` para regenerarlos con las rutas nuevas.
+   Funciona con rutas que contienen espacios.
 
 ## Uso
 
@@ -106,7 +113,8 @@ está pensado solo para cuando vayas a dejar de usar la aplicación en ese equip
   está bloqueado o no se puede borrar, muestra las rutas que permanecen y termina con error sin
   dar la desinstalación por completada.
 - No borra el código fuente, los accesos directos ni las cachés compartidas de npm o Playwright.
-  Al terminar bien, borra a mano el acceso directo del Escritorio y la carpeta del proyecto.
+  Al terminar bien, borra a mano el acceso directo `StudyTrack` del Escritorio y la carpeta del
+  proyecto (que incluye `Instalar StudyTrack` y `Desinstalar StudyTrack`).
 
 ### Estado, registro y problemas
 
@@ -144,6 +152,10 @@ Problemas frecuentes:
   `install.log`. Instala Node 22.12.0 o superior y comprueba `node -v`.
 - **Falta el build:** ejecuta `install.vbs` (o `npm ci --include=dev`, `npm run build` y
   `npm prune --omit=dev` en la raíz).
+- **No aparecen los accesos directos con icono:** se crean al final de `install.vbs`; si el
+  Escritorio o el icono no están disponibles, la instalación termina con error y el motivo queda
+  en `install.log`. Los `.vbs` sueltos no llevan icono personalizado; úsalo desde un acceso
+  directo.
 - **La desinstalación deja archivos:** cierra los programas que los estén usando y vuelve a
   ejecutar `uninstall.vbs`; el aviso indica las rutas que permanecen y el motivo queda en
   `uninstall.log` mientras la carpeta siga existiendo.

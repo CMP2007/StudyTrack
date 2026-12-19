@@ -76,6 +76,8 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - RF-35: CUANDO se confirma la desinstalación y la aplicación no está en marcha, EL SISTEMA elimina `node_modules\` y `frontend\dist\` del proyecto y el directorio completo `%LOCALAPPDATA%\StudyTrack\` (estado, registros y datos locales), sin modificar el código fuente ni las cachés compartidas de npm o Playwright.
 - RF-36: SI algún archivo o directorio no se puede eliminar durante la desinstalación, ENTONCES EL SISTEMA informa de las rutas que permanecen, registra el motivo y no da la desinstalación por completada.
 - RF-37: CUANDO termina la desinstalación, EL SISTEMA muestra un aviso con el resultado e indica que el acceso directo del escritorio y la carpeta del proyecto se borran a mano.
+- RF-38: CUANDO termina una instalación local correcta, EL SISTEMA crea o actualiza con el icono de StudyTrack los accesos directos `StudyTrack` en el Escritorio (apunta a `studytrack.vbs`), e `Instalar StudyTrack` y `Desinstalar StudyTrack` en la raíz del proyecto (apuntan a `install.vbs` y `uninstall.vbs`); los archivos `.vbs` sueltos conservan el icono genérico del sistema.
+- RF-39: CUANDO se abre StudyTrack en el navegador, la pestaña muestra como icono el logotipo de StudyTrack (cuaderno con reloj) en los colores de la aplicación.
 
 ## Requisitos no funcionales
 
@@ -133,7 +135,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - Dominio propio, PWA, funcionamiento sin conexión y configuración manual de HTTPS.
 - Empaquetado de escritorio con Electron, Tauri o contenedores.
 - Cambios en la integración continua más allá de añadir el paso de build; no se añaden runners ni dependencias nuevas.
-- Cambios en la interfaz, en las reglas de negocio o en los datos existentes.
+- Cambios en la interfaz distintos del icono de la pestaña, en las reglas de negocio o en los datos existentes.
 - Concurrencia optimista entre visitantes: se mantiene el comportamiento actual de última escritura gana.
 
 ## Criterios de finalización
@@ -142,6 +144,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - La semilla contiene entre 15 y 20 clases en total y sigue cubriendo todos los periodos.
 - RF-12 a RF-17 y RF-23 a RF-24 comprobados con una lista manual en el equipo local.
 - RF-25 a RF-37 comprobados con la lista manual del lanzador en Windows: alternancia, confirmación al detener, cancelación, indicador de inicio, parada e instalación, aviso breve ante un segundo lanzamiento, fin de la instalación solo con dependencias de producción y desinstalación completa con confirmación, detención previa y aviso de fallos.
+- RF-38 comprobado en Windows (accesos directos creados o actualizados con icono, destino correcto y rutas con espacios) y RF-39 con test de assets y comprobación en navegador.
 - `npm test`, `npm run lint`, `npm run build` y `npm run test:e2e` en verde desde la raíz y en la CI.
 - La demo pública abre poblada salvo que falle la semilla (RF-10), permite interactuar y conserva el comportamiento de la aplicación.
 - El modo de desarrollo actual sigue funcionando sin cambios.
@@ -169,6 +172,7 @@ Los datos locales existentes del mantenedor no se migran, no se modifican por el
 - Ajuste del 2026-12-18 (instalación local de producción): tras construir el frontend, la instalación retira del proyecto las dependencias de desarrollo para dejar solo las de producción (`npm ci --include=dev`, `npm run build` y `npm prune --omit=dev`). El pico de descarga y la caché de npm se conservan fuera del proyecto; el mantenedor prioriza un flujo de instalación simple desde el zip sobre un empaquetado con build previo. Si la poda falla, la instalación no se da por completada.
 - Ajuste del 2026-12-18 (desinstalación y retirada de `stop.vbs`): se retiran `stop.vbs` y la opción `-StopOnly` de `toggle.ps1` porque el acceso directo único ya alterna inicio y parada y pide confirmación antes de detener. Se añade `uninstall.vbs` con `uninstall.ps1` para eliminar de forma definitiva e idempotente los residuos de la instalación local (`node_modules\`, `frontend\dist\` y `%LOCALAPPDATA%\StudyTrack\` con estado, registros y datos), con confirmación destructiva de «No» por defecto, detención segura previa si StudyTrack está en marcha y aviso de fallos. No borra el código fuente, el acceso directo ni las cachés compartidas de npm o Playwright; el mantenedor borra a mano la carpeta del proyecto y el acceso directo. La desinstalación no requiere Node ni npm porque solo elimina archivos.
 - Verificación: test de humo automatizado del arranque de producción en `npm test` (sin navegador, build real ni red externa), `npm run build` añadido a la CI, y Render y el lanzador de Windows con lista manual.
+- Ajuste del 2026-12-18 (logo e iconos): se adopta un logotipo SVG de cuaderno y reloj con los colores de los tokens (índigo, fondo suave y verde de meta cumplida), en `frontend/public/favicon.svg` con respaldo `favicon.ico` multimesura (16/32/48/256) enlazados en `frontend/index.html`. `install.ps1` crea o actualiza al terminar la instalación los accesos directos con `frontend\public\favicon.ico`: `StudyTrack.lnk` en el Escritorio (alterna inicio y parada) e `Instalar StudyTrack.lnk` y `Desinstalar StudyTrack.lnk` en la raíz del proyecto; los `.lnk` se ignoran en git. Los `.vbs` sueltos conservan el icono genérico del sistema y los accesos directos apuntan a `wscript.exe` con el `.vbs` entre comillas para tolerar rutas con espacios. Si falla la creación de los accesos directos, la instalación no se da por completada y lo registra.
 - El lanzador local usa 27431 como puerto preferido y 27432–27435 como reserva; guarda PID, puerto y hora de inicio en `%LOCALAPPDATA%\StudyTrack\` y los limpia al detener. Si usa un puerto distinto, el `localStorage` del navegador (cronómetro y periodo) empieza de cero en ese origen, pero los datos de la aplicación se conservan.
 - El lanzador escribe un log claro y muestra un aviso visible si falla; antes de detener un proceso verifica que sea `node.exe`, que ejecute `backend\src\server.js`, que sea el mismo proceso por su hora de inicio y que el puerto le pertenezca.
 - Render free es efímero: cada reinicio, redeploy o spin-down borra `backend/data/*.json` y la semilla vuelve a poblar. No se usa para datos reales; la escritura atómica existente evita JSON a medias.

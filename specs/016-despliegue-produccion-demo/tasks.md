@@ -163,6 +163,14 @@ terminada. La mutación por reversión se comprueba en la verificación de cierr
 - Test: lista manual en Windows de RF-33 a RF-37 (cancelar con app en marcha y parada, confirmar con app en marcha y parada, sin Node, rutas eliminadas, cachés intactas, repetición idempotente, fallo por archivo bloqueado con aviso y ruta que permanece) y comprobar que `studytrack.vbs` inicia y detiene con confirmación; `npm test` y `npm run lint`. (Verificado en la copia Windows el 2026-12-18: cancelar no toca nada; confirmar con la app en marcha la detiene y borra las tres rutas; segunda ejecución sin nada termina bien; archivos bloqueados en `node_modules` y en la carpeta local hacen fallar con código 2, aviso con las rutas permanentes y `uninstall.log`, y el reintento tras liberarlos completa; cachés de npm y Playwright intactas; `studytrack.vbs` inicia y detiene con confirmación.)
 - Hecho cuando: la desinstalación elimina los residuos y datos locales solo tras confirmación, detiene antes con seguridad, informa de cualquier ruta que permanezca, `stop.vbs` ya no existe y no queda código muerto en `toggle.ps1`. (Completado el 2026-12-18; la copia Windows quedó restaurada con los datos semilla y la instalación de producción.)
 
+## T16 — Logo, favicon y accesos directos con icono (2026-12-18)
+
+- [x] Añadir `frontend/public/favicon.svg` y `frontend/public/favicon.ico` (16/32/48/256) con el logotipo aprobado B y enlazarlos en `frontend/index.html`. (Hecho el 2026-12-18.)
+- [x] Añadir `install.ps1` la creación o actualización de `StudyTrack.lnk` en el Escritorio e `Instalar StudyTrack.lnk` y `Desinstalar StudyTrack.lnk` en la raíz, con el `.ico` como icono, `wscript.exe` como destino y argumentos entrecomillados; fallar con log si no se pueden crear. (Hecho el 2026-12-18; `Set-StudyTrackShortcuts` probada con Windows PowerShell 5.1 en copia temporal con espacios y sobrescritura.)
+- [x] Actualizar `install.vbs`, `.gitignore`, `scripts/local/README.md`, `README.md`, `AGENTS.md`, `MEMORY.md`, spec y plan. (Hecho el 2026-12-18.)
+- Test: `frontend/test/favicon.test.js`, build con los iconos en `frontend/dist`, y lista manual en Windows de RF-38 (accesos directos e icono) y RF-39 (pestaña). (Hecho el 2026-12-18: `npm test` —685 frontend, 316 backend y 115 paquetes—, `npm run lint` y `npm run build` en verde; `/favicon.svg` y `/favicon.ico` responden 200 con su tipo MIME desde el build servido; `Set-StudyTrackShortcuts` verificada con Windows PowerShell 5.1 en copia temporal con espacios. Queda la comprobación visual manual en la copia Windows tras ejecutar `install.vbs`.)
+- Hecho cuando: la pestaña muestra el logotipo, los tres accesos directos se crean o actualizan con icono y el resto de pruebas sigue en verde.
+
 ## Orden y dependencias
 
 T0 → T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10.

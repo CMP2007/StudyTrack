@@ -43,6 +43,8 @@ Aplicación para el **control de tus horas de estudio**.
   teclado (los campos, selects y áreas de texto lo muestran siempre); en la nota reducida el lector
   de pantalla anuncia solo el texto visible; y ninguna vista ni diálogo genera scroll horizontal a
   375 px.
+- **Icono**: la pestaña del navegador muestra el logotipo de StudyTrack (cuaderno con reloj) y los
+  accesos directos locales de Windows usan el mismo icono.
 
 ## Reglas de negocio
 
@@ -290,25 +292,29 @@ La versión de Node se fija en [`.node-version`](.node-version) (22.22.2).
 El lanzador nativo está en [`scripts/local/`](scripts/local/README.md) (PowerShell + VBScript, sin
 dependencias ni WSL):
 
-- Crea un único acceso directo a `scripts/local/studytrack.vbs`: alterna entre iniciar y detener
-  StudyTrack. Al iniciar muestra el indicador de progreso desde el primer momento; si ya está en
-  marcha, pide confirmación antes de detenerla (con **No** por defecto) y muestra otro indicador
-  mientras se cierra. Un segundo clic durante una operación en curso solo muestra un aviso breve
-  en la esquina inferior derecha que se cierra solo. La confirmación de parada se muestra como
-  ventana superior para no quedar detrás del navegador. El inicio oculto arranca el servidor y
-  abre el navegador; la detención verifica antes que el proceso sea StudyTrack, lo cierra y libera
-  el puerto.
 - `scripts/local/install.vbs` ejecuta `npm ci --include=dev`, `npm run build` y
   `npm prune --omit=dev` con una ventana de progreso mientras instala dependencias, construye la
   interfaz y retira las dependencias de desarrollo para dejar solo las de producción, y avisa al
-  terminar o si falla. Requiere Node.js 22.12.0 o superior en el `PATH`. Si cambias el código,
-  vuelve a ejecutarlo y reinicia; el lanzador no reconstruye solo.
+  terminar o si falla. Al terminar crea o actualiza los accesos directos con el icono del logo:
+  `StudyTrack` en el Escritorio (apunta a `studytrack.vbs`) e `Instalar StudyTrack` y
+  `Desinstalar StudyTrack` en la raíz del proyecto. Requiere Node.js 22.12.0 o superior en el
+  `PATH`. Si cambias el código, vuelve a ejecutarlo y reinicia; el lanzador no reconstruye solo.
+- **Acceso directo `StudyTrack`** (Escritorio → `scripts/local/studytrack.vbs`): alterna entre
+  iniciar y detener StudyTrack. Al iniciar muestra el indicador de progreso desde el primer
+  momento; si ya está en marcha, pide confirmación antes de detenerla (con **No** por defecto) y
+  muestra otro indicador mientras se cierra. Un segundo clic durante una operación en curso solo
+  muestra un aviso breve en la esquina inferior derecha que se cierra solo. La confirmación de
+  parada se muestra como ventana superior para no quedar detrás del navegador. El inicio oculto
+  arranca el servidor y abre el navegador; la detención verifica antes que el proceso sea
+  StudyTrack, lo cierra y libera el puerto. Los `.vbs` sueltos conservan el icono genérico de
+  Windows; el icono de StudyTrack se ve en los accesos directos.
 - `scripts/local/uninstall.vbs` elimina StudyTrack de forma definitiva: pide confirmación (con
   **No** por defecto), detiene la aplicación con las comprobaciones de seguridad si está en
   marcha, y borra `node_modules\`, `frontend\dist\` y `%LOCALAPPDATA%\StudyTrack\` completo
   (estado, registros y datos locales). No toca el código fuente, los accesos directos ni las
-  cachés compartidas de npm o Playwright; estos dos últimos se borran a mano. Es idempotente y,
-  si algún archivo está bloqueado, avisa de las rutas que permanecen sin dar éxito.
+  cachés compartidas de npm o Playwright; el acceso directo del Escritorio y la carpeta del
+  proyecto (con `Instalar StudyTrack` y `Desinstalar StudyTrack`) se borran a mano. Es idempotente
+  y, si algún archivo está bloqueado, avisa de las rutas que permanecen sin dar éxito.
 - El servidor local se lanza con `--max-old-space-size=192`. Los logs se rotan al iniciar a
   `.prev.log`, las comprobaciones de salud reintentan con márgenes más amplios para tolerar
   equipos saturados y el arranque omite las comprobaciones en puertos libres para ser más rápido.
