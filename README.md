@@ -39,19 +39,23 @@ validación por tests y mutaciones fueron dirigidas y auditadas por mí.
 ## Características principales
 
 - **Registro de clases por temática**: catálogo con alta, renombrado y borrado (con reasignación o
-  eliminación de sus clases). Cada clase guarda fecha, duración y observaciones.
+  eliminación de sus clases). Cada clase guarda fecha (no posterior a hoy), duración y observaciones.
 - **Cronómetro de clase en vivo**: mide tiempo real acumulado, se pausa y reanuda, sobrevive a recargas
   (se restaura en pausa) y solo crea la clase al confirmar el formulario final. No envía el cronómetro al
   servidor.
 - **Meta diaria, días libres y racha**: meta configurable por versiones con fecha de vigencia; cupo
   semanal de días libres fijos y sueltos; racha actual y mejor racha calculadas con la meta vigente de
   cada día.
+- **Días perdidos y cumplimiento**: tarjeta propia con los días no libres sin clases ni meta en Inicio
+  y Estadísticas; el porcentaje de cumplimiento incluye días con meta, sin meta y perdidos, con su
+  desglose en Estadísticas.
 - **Calendario de actividad**: mapa de calor que adapta el tamaño de sus celdas al periodo elegido
   (semana, 2 semanas, mes, 3/6/12 meses y año), con intensidad relativa a la meta de cada fecha y marca
   propia para hoy y para los días libres.
 - **Estadísticas**: horas por periodo (día, semana, 2 semanas, mes, 3/6/12 meses, año natural y todos
-  los registros), promedios por día activo y por día total, desglose por temática con porcentaje, clase
-  más larga, cumplimiento de la meta y días libres del periodo.
+  los registros), promedios por día activo y por día total, días con meta y mejor racha, días
+  perdidos, cumplimiento con desglose de días sin meta y perdidos, desglose por temática con
+  porcentaje, clase más larga y días libres del periodo.
 - **Historial con filtros**: por rango de fechas, temática y búsqueda en observaciones (con retardo de
   300 ms para no consultar en cada tecla); edición y borrado con confirmación; notas expandibles.
 - **Navegación con URL propia**: `#/inicio`, `#/historial` y `#/estadisticas`, con Atrás/Adelante y
@@ -116,8 +120,8 @@ backend (Express 5)  routes ─▶ services ─▶ repositories ─▶ fileStore
 - **Cronómetro local**: el tiempo se calcula con la hora del sistema (sin deriva si la pestaña se
   oculta) y el estado vive solo en `localStorage` hasta confirmar la clase.
 - **Validación en el servidor**: toda entrada del usuario se valida en el backend (fechas reales
-  1990–9999, duraciones de 15 a 1439 minutos, temáticas únicas sin distinguir mayúsculas ni tildes,
-  nombres de 1 a 80 caracteres).
+  1990–9999 y no posteriores a hoy al crear o editar clases, duraciones de 15 a 1439 minutos,
+  temáticas únicas sin distinguir mayúsculas ni tildes, nombres de 1 a 80 caracteres).
 
 ### API HTTP (resumen)
 

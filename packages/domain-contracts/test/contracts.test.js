@@ -57,10 +57,13 @@ function buildStats(overrides = {}) {
       totalSessions: 2,
       activeDays: 2,
       goalDays: 1,
+      lostDays: 1,
+      withoutGoalDays: 1,
+      computableDays: 3,
       totalDays: 3,
       averageActiveDayMinutes: 120,
       averageTotalDayMinutes: 80,
-      compliancePercent: 50,
+      compliancePercent: 33,
       longestClass: {
         id: 'session-1',
         themeId: 'theme-1',
@@ -76,6 +79,9 @@ function buildStats(overrides = {}) {
       activeDays: 8,
       goalDays: 6,
       restDays: 1,
+      lostDays: 2,
+      computableDays: 10,
+      compliancePercent: 60,
       streak: { current: 2, best: 5 },
     },
     restPeriod: {
@@ -253,6 +259,39 @@ describe('domain-contracts · métricas', () => {
     delete stats.rest.looseAvailable;
 
     assert.match(validateStats(stats)[0], /rest\.looseAvailable/);
+  });
+
+  it('exige los campos de días perdidos y cumplimiento con su ruta', () => {
+    const missingFields = [
+      ['global.lostDays', (stats) => delete stats.global.lostDays],
+      ['global.computableDays', (stats) => delete stats.global.computableDays],
+      ['global.compliancePercent', (stats) => delete stats.global.compliancePercent],
+      ['summary.lostDays', (stats) => delete stats.summary.lostDays],
+      ['summary.withoutGoalDays', (stats) => delete stats.summary.withoutGoalDays],
+      ['summary.computableDays', (stats) => delete stats.summary.computableDays],
+    ];
+
+    for (const [path, remove] of missingFields) {
+      const stats = buildStats();
+      remove(stats);
+
+      const issues = validateStats(stats);
+      assert.equal(issues.length, 1, path);
+      assert.match(issues[0], new RegExp(path.replace('.', '\\.')));
+    }
+  });
+
+  it('acepta los campos nuevos con cero', () => {
+    const stats = buildStats();
+    stats.global.lostDays = 0;
+    stats.global.computableDays = 0;
+    stats.global.compliancePercent = 0;
+    stats.summary.lostDays = 0;
+    stats.summary.withoutGoalDays = 0;
+    stats.summary.computableDays = 0;
+    stats.summary.compliancePercent = 0;
+
+    assert.deepEqual(validateStats(stats), []);
   });
 });
 

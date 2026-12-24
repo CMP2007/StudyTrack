@@ -1,6 +1,7 @@
 import { ValidationError } from '../errors.js';
+import { compareDateStrings, isValidDateString } from 'domain-dates';
 import { DURATION_MAX, DURATION_MIN, MINUTES_MAX, NOTES_MAX } from 'domain-constants';
-import { isValidDateString } from 'domain-dates';
+import { todayString } from '../utils/date.js';
 
 const HOURS_ERROR = 'Las horas deben ser un número entero mayor o igual que 0.';
 const MINUTES_ERROR = 'Los minutos deben ser un número entero mayor o igual que 0.';
@@ -47,13 +48,16 @@ function parseDuration(payload) {
  * Es la única fuente de verdad para las reglas de alta y edición, y también
  * se usa al construir la semilla para que toda sesión persistida las cumpla.
  */
-export function validateSessionInput(payload) {
+export function validateSessionInput(payload, today = todayString()) {
   const themeId = typeof payload.themeId === 'string' ? payload.themeId.trim() : '';
   if (!themeId) throw new ValidationError('La temática es obligatoria.');
 
   const date = typeof payload.date === 'string' ? payload.date : '';
   if (!isValidDateString(date)) {
     throw new ValidationError('La fecha no es válida.');
+  }
+  if (compareDateStrings(date, today) > 0) {
+    throw new ValidationError('La fecha de la clase no puede ser posterior a hoy.');
   }
 
   const durationMinutes = parseDuration(payload);

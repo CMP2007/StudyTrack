@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DataRefreshProvider } from '../../src/context/DataRefreshContext.jsx';
 import SessionForm from '../../src/sessions/SessionForm.jsx';
+import { todayString } from '../../src/utils/date.js';
 import { buildTheme } from '../fixtures/contracts.js';
 
 const { themesApiMock } = vi.hoisted(() => ({
@@ -750,5 +751,97 @@ describe('SessionForm · formulario final del cronómetro (T5)', () => {
 
     expect(await screen.findByText('No se pudo guardar la clase.')).toBeTruthy();
     expect(screen.getByRole('dialog', { name: 'Finalizar clase' })).toBeTruthy();
+  });
+});
+
+describe('SessionForm · fechas futuras (RF-20)', () => {
+  const FUTURE_MESSAGE = 'La fecha de la clase no puede ser posterior a hoy.';
+
+  function offsetDate(days) {
+    const [year, month, day] = todayString().split('-').map(Number);
+    const date = new Date(year, month - 1, day + days);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+      date.getDate(),
+    ).padStart(2, '0')}`;
+  }
+
+  it('limita el campo de fecha a hoy', async () => {
+    await renderReadyForm();
+
+    expect(screen.getByLabelText('Fecha').getAttribute('max')).toBe(todayString());
+  });
+
+  it('rechaza mañana al crear con error asociado y sin enviar', async () => {
+    const { onSubmit } = await renderReadyForm();
+    chooseTheme('theme-1');
+    const dateInput = screen.getByLabelText('Fecha');
+    fireEvent.change(dateInput, { target: { value: offsetDate(1) } });
+
+    submit();
+
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(FUTURE_MESSAGE);
+    expect(dateInput.getAttribute('aria-invalid')).toBe('true');
+    expect(dateInput.getAttribute('aria-describedby')).toBe(alert.id);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('limpia el error al corregir la fecha y permite guardar', async () => {
+    const { onSubmit } = await renderReadyForm();
+    chooseTheme('theme-1');
+    setDuration(1, 0);
+    const dateInput = screen.getByLabelText('Fecha');
+    fireEvent.change(dateInput, { target: { value: offsetDate(1) } });
+    submit();
+
+    expect(screen.getByText(FUTURE_MESSAGE)).toBeTruthy();
+
+    const today = todayString();
+    fireEvent.change(dateInput, { target: { value: today } });
+
+    expect(screen.queryByText(FUTURE_MESSAGE)).toBeNull();
+    expect(dateInput.getAttribute('aria-invalid')).toBeNull();
+    expect(dateInput.getAttribute('aria-describedby')).toBeNull();
+
+    submit();
+
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ date: today, hours: 1, minutes: 0 }),
+      ),
+    );
+  });
+
+  it('rechaza una edición con fecha futura sin enviar', async () => {
+    const session = {
+      id: 'session-1',
+      themeId: 'theme-1',
+      date: offsetDate(1),
+      durationMinutes: 60,
+      notes: '',
+    };
+    const { onSubmit } = renderForm({ session });
+    await screen.findByLabelText('Temática');
+
+    submit();
+
+    expect(screen.getByText(FUTURE_MESSAGE)).toBeTruthy();
+    expect(screen.getByLabelText('Fecha').getAttribute('aria-invalid')).toBe('true');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('valida la fecha después de la temática y antes de la duración', async () => {
+    const { onSubmit } = await renderReadyForm();
+    fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: offsetDate(1) } });
+
+    submit();
+    expect(screen.getByText('La temática es obligatoria.')).toBeTruthy();
+    expect(screen.queryByText(FUTURE_MESSAGE)).toBeNull();
+
+    chooseTheme('theme-1');
+    submit();
+    expect(screen.getByText(FUTURE_MESSAGE)).toBeTruthy();
+    expect(screen.queryByText(/al menos 15 minutos/)).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

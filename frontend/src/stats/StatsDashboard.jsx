@@ -7,6 +7,7 @@ import ActivityDaysCard from './ActivityDaysCard.jsx';
 import ActivityHeatmap from './ActivityHeatmap.jsx';
 import ComplianceCard from './ComplianceCard.jsx';
 import GoalTodayCard from './GoalTodayCard.jsx';
+import LostDaysCard from './LostDaysCard.jsx';
 import PeriodFilter, { PERIOD_OPTIONS } from './PeriodFilter.jsx';
 import { readStoredPeriod, saveStoredPeriod } from './periodPreference.js';
 import RestDaysCard from './RestDaysCard.jsx';
@@ -83,11 +84,15 @@ function StatsDashboard() {
               goalDays={stats.global.goalDays}
               restDays={stats.global.restDays}
             />
+            <LostDaysCard
+              lostDays={stats.global.lostDays}
+              description="Histórico completo"
+            />
             {stats.rest.quota > 0 && <RestDaysCard rest={stats.rest} />}
             <ComplianceCard
-              activeDays={stats.global.activeDays}
               goalDays={stats.global.goalDays}
-              restDays={stats.global.restDays}
+              computableDays={stats.global.computableDays}
+              percent={stats.global.compliancePercent}
             />
           </>
         )}

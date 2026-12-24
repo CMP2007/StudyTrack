@@ -5,6 +5,7 @@ import { assertSession, assertSessionList } from 'domain-contracts';
 import { sessionsRepository } from '../src/sessions/sessions.repository.js';
 import { themesRepository } from '../src/themes/themes.repository.js';
 import { sessionsService } from '../src/sessions/sessions.service.js';
+import { addDays, todayString } from '../src/utils/date.js';
 
 const INVALID_DATES = [
   '2026-02-31',
@@ -656,5 +657,75 @@ describe('sessionsService · edición parcial y ajuste (RF-5 a RF-10, RF-14)', (
     const updated = await sessionsService.update('session-1', { durationMinutes: 60 });
 
     assert.equal(updated.durationMinutes, 1439);
+  });
+});
+
+describe('sessionsService · fechas futuras (RF-20)', () => {
+  const FUTURE_MESSAGE = 'La fecha de la clase no puede ser posterior a hoy.';
+
+  it('create rechaza mañana o posterior sin llamar a insert', async () => {
+    const insert = mock.method(sessionsRepository, 'insert', async (session) => ({ ...session }));
+    const today = todayString();
+
+    for (const days of [1, 30]) {
+      await assert.rejects(
+        sessionsService.create({
+          themeId: 'theme-1',
+          date: addDays(today, days),
+          hours: 1,
+          minutes: 0,
+          notes: '',
+        }),
+        { name: 'ValidationError', message: FUTURE_MESSAGE },
+      );
+    }
+
+    assert.equal(insert.mock.callCount(), 0);
+  });
+
+  it('create admite hoy como fecha válida', async () => {
+    mockThemes();
+    const insert = mock.method(sessionsRepository, 'insert', async (session) => ({ ...session }));
+
+    const created = await sessionsService.create({
+      themeId: 'theme-1',
+      date: todayString(),
+      hours: 1,
+      minutes: 0,
+      notes: '',
+    });
+
+    assert.equal(created.date, todayString());
+    assert.equal(insert.mock.callCount(), 1);
+  });
+
+  it('update rechaza poner mañana o posterior sin llamar a update', async () => {
+    const { update } = mockExisting();
+    const today = todayString();
+
+    for (const days of [1, 30]) {
+      await assert.rejects(
+        sessionsService.update('session-1', { date: addDays(today, days), hours: 1, minutes: 0 }),
+        { name: 'ValidationError', message: FUTURE_MESSAGE },
+      );
+    }
+
+    assert.equal(update.mock.callCount(), 0);
+  });
+
+  it('los filtros de list siguen admitiendo fechas futuras', async () => {
+    mockThemes();
+    const today = todayString();
+    const tomorrow = addDays(today, 1);
+    const later = addDays(today, 10);
+    mock.method(sessionsRepository, 'findAll', async () => [
+      buildSession({ id: 's1', date: today }),
+      buildSession({ id: 's2', date: tomorrow }),
+      buildSession({ id: 's3', date: later }),
+    ]);
+
+    const listed = await sessionsService.list({ from: tomorrow, to: later });
+
+    assert.deepEqual(listed.map((session) => session.id), ['s3', 's2']);
   });
 });

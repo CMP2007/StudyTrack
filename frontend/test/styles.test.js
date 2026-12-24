@@ -370,6 +370,31 @@ describe('tarjetas de Inicio', () => {
     expect(ruleBody(cards, '.goal-breakdown li')).toContain('text-align: center');
     expect(ruleBody(cards, '.goal-breakdown__value')).toContain('white-space: nowrap');
   });
+
+  it('amplía la línea de mejor racha respecto a las pistas y retira el porcentaje antiguo', () => {
+    const cards = cssSource('cards.css');
+    const stats = cssSource('stats.css');
+    const hintSize = parseFloat(ruleBody(cards, '.metric__hint').match(/font-size:\s*([\d.]+)rem/)[1]);
+    const streakRule = ruleBody(stats, '.goal-card__streak');
+    const streakSize = parseFloat(streakRule.match(/font-size:\s*([\d.]+)rem/)[1]);
+
+    expect(streakSize).toBeGreaterThan(hintSize);
+    expect(stats).not.toContain('.goal-card__compliance');
+  });
+
+  it('estiliza el detalle de cumplimiento con filas compactas sin desbordar', () => {
+    const stats = cssSource('stats.css');
+    const row = ruleBody(stats, '.compliance-detail__row');
+    const label = ruleBody(stats, '.compliance-detail__label');
+    const value = ruleBody(stats, '.compliance-detail__value');
+
+    expect(row).toContain('justify-content: space-between');
+    expect(row).toContain('gap');
+    expect(row).toContain('min-width: 0');
+    expect(label).toContain('min-width: 0');
+    expect(label).toContain('overflow-wrap: anywhere');
+    expect(value).toContain('white-space: nowrap');
+  });
 });
 
 describe('calendario de actividad adaptable (spec 013)', () => {

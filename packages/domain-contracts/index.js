@@ -48,6 +48,9 @@
  * @property {number} totalSessions
  * @property {number} activeDays
  * @property {number} goalDays
+ * @property {number} lostDays
+ * @property {number} withoutGoalDays
+ * @property {number} computableDays
  * @property {number} totalDays
  * @property {number|null} averageActiveDayMinutes
  * @property {number|null} averageTotalDayMinutes
@@ -65,6 +68,9 @@
  * @property {number} activeDays
  * @property {number} goalDays
  * @property {number} restDays
+ * @property {number} lostDays
+ * @property {number} computableDays
+ * @property {number} compliancePercent
  * @property {Streak} streak
  *
  * @typedef {Object} Today
@@ -274,6 +280,9 @@ const STATS = object({
     totalSessions: NUMBER,
     activeDays: NUMBER,
     goalDays: NUMBER,
+    lostDays: NUMBER,
+    withoutGoalDays: NUMBER,
+    computableDays: NUMBER,
     totalDays: NUMBER,
     averageActiveDayMinutes: nullable(NUMBER),
     averageTotalDayMinutes: nullable(NUMBER),
@@ -302,6 +311,9 @@ const STATS = object({
     activeDays: NUMBER,
     goalDays: NUMBER,
     restDays: NUMBER,
+    lostDays: NUMBER,
+    computableDays: NUMBER,
+    compliancePercent: NUMBER,
     streak: object({
       current: NUMBER,
       best: NUMBER,

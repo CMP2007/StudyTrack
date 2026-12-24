@@ -19,7 +19,12 @@ import {
   isValidDateString,
   RANGE_CLAMP_NOTICE,
 } from 'domain-dates';
-import { computeStreak, evaluateDays, weekRestSummary } from 'domain-settings';
+import {
+  computeStreak,
+  evaluateDays,
+  summarizeCompliance,
+  weekRestSummary,
+} from 'domain-settings';
 
 /** Constante de meta diaria por defecto (3 h). */
 export { GOAL_MINUTES };
@@ -152,8 +157,17 @@ export const statsService = {
     ]);
     const themeNames = buildThemeNames(sessions, themes);
 
-    const totalsByDate = sumByDate(sessions);
+    // Las clases futuras preexistentes se conservan y se listan, pero no
+    // participan en ninguna métrica histórica ni de periodo.
+    const eligibleSessions = sessions.filter(
+      (session) => compareDateStrings(session.date, today) <= 0,
+    );
+
+    const totalsByDate = sumByDate(eligibleSessions);
     const sessionDates = [...totalsByDate.keys()];
+    const firstRecord = sessionDates.length > 0
+      ? sessionDates.reduce((min, value) => (compareDateStrings(value, min) < 0 ? value : min))
+      : null;
 
     // Calcular periodRange y heatmapRange
     const periodRange = periodKey === 'all'
@@ -165,16 +179,14 @@ export const statsService = {
     const periodClamped = clampDateRange(periodRange.from, periodRange.to);
     const heatmapClamped = clampDateRange(heatmapRange.from, heatmapRange.to);
 
-    const periodSessions = sessions.filter(
+    const periodSessions = eligibleSessions.filter(
       (session) => session.date >= periodClamped.from && session.date <= periodClamped.to,
     );
 
     // La racha necesita todos los días desde la primera clase hasta hoy para no
     // confundir un hueco con un día libre. El resto de fechas (referencia,
     // calendario y semana en curso) se evalúan en la misma pasada.
-    const firstRelevant = sessionDates.length > 0
-      ? sessionDates.reduce((min, value) => (compareDateStrings(value, min) < 0 ? value : min), today)
-      : today;
+    const firstRelevant = firstRecord ?? today;
     const historyStart = startOfWeek(compareDateStrings(firstRelevant, today) < 0 ? firstRelevant : today);
     const historyDates = enumerateAllDays(historyStart, today);
 
@@ -184,7 +196,7 @@ export const statsService = {
 
     // Un periodo sin registros no define días libres. En el resto se evalúan
     // todos los días del periodo hasta hoy para detectar fijos y sueltos.
-    const emptyAllPeriod = periodKey === 'all' && sessions.length === 0;
+    const emptyAllPeriod = periodKey === 'all' && eligibleSessions.length === 0;
     const restWindowEnd = compareDateStrings(periodClamped.to, today) <= 0
       ? periodClamped.to
       : today;
@@ -199,7 +211,7 @@ export const statsService = {
         ...currentWeekDates,
         ...sessionDates,
         ...periodDates,
-        reference,
+        ...(reference ? [reference] : []),
       ]),
     ].sort(compareDateStrings);
 
@@ -208,8 +220,29 @@ export const statsService = {
 
     const stateFor = (date) => byDate.get(date);
 
-    // Global: todos los días con clases, también los futuros, como antes.
-    const goalDays = sessionDates.filter((sessionDate) => stateFor(sessionDate)?.goalMet).length;
+    const activityDates = new Set(sessionDates);
+    const globalCompliance = summarizeCompliance({
+      states,
+      activityDates,
+      firstRecord,
+      from: firstRecord ?? today,
+      to: today,
+      today,
+    });
+
+    const periodCompliance = periodKey === 'all'
+      ? globalCompliance
+      : summarizeCompliance({
+        states,
+        activityDates,
+        firstRecord,
+        from: periodClamped.from,
+        to: periodClamped.to,
+        today,
+      });
+
+    // Global: días con clases y meta, solo con sesiones elegibles.
+    const goalDays = globalCompliance.goalDays;
     const restDays = sessionDates.filter((sessionDate) => {
       const state = stateFor(sessionDate);
       return state?.restDay && !state.goalMet;
@@ -221,17 +254,11 @@ export const statsService = {
 
     const periodTotals = sumByDate(periodSessions);
     const activeDaysInPeriod = periodTotals.size;
-    const goalDaysInPeriod = [...periodTotals.keys()].filter(
-      (sessionDate) => stateFor(sessionDate)?.goalMet,
-    ).length;
+    const goalDaysInPeriod = periodCompliance.goalDays;
 
     const periodRestDates = periodDates.filter((date) => stateFor(date)?.restDay);
     const periodRestDateSet = new Set(periodRestDates);
     const totalDaysInPeriod = new Set([...periodTotals.keys(), ...periodRestDates]).size;
-    const restActiveWithoutGoal = periodRestDates.filter(
-      (date) => periodTotals.has(date) && !stateFor(date)?.goalMet,
-    ).length;
-    const computableDays = activeDaysInPeriod - restActiveWithoutGoal;
     const periodMinutes = totalMinutes(periodSessions);
     const averageActiveDayMinutes = activeDaysInPeriod > 0
       ? Math.round(periodMinutes / activeDaysInPeriod)
@@ -239,9 +266,7 @@ export const statsService = {
     const averageTotalDayMinutes = totalDaysInPeriod > 0
       ? Math.round(periodMinutes / totalDaysInPeriod)
       : null;
-    const compliancePercent = computableDays > 0
-      ? Math.round((goalDaysInPeriod / computableDays) * 100)
-      : 0;
+    const compliancePercent = periodCompliance.compliancePercent;
 
     const restSessions = periodSessions.filter((session) => periodRestDateSet.has(session.date));
     const restPeriod = {
@@ -274,6 +299,9 @@ export const statsService = {
         totalSessions: periodSessions.length,
         activeDays: activeDaysInPeriod,
         goalDays: goalDaysInPeriod,
+        lostDays: periodCompliance.lostDays,
+        withoutGoalDays: periodCompliance.withoutGoalDays,
+        computableDays: periodCompliance.computableDays,
         totalDays: totalDaysInPeriod,
         averageActiveDayMinutes,
         averageTotalDayMinutes,
@@ -290,11 +318,14 @@ export const statsService = {
         subjects: groupBySubject(periodSessions, themeNames),
       },
       global: {
-        totalMinutes: totalMinutes(sessions),
-        totalSessions: sessions.length,
+        totalMinutes: totalMinutes(eligibleSessions),
+        totalSessions: eligibleSessions.length,
         activeDays: totalsByDate.size,
         goalDays,
         restDays,
+        lostDays: globalCompliance.lostDays,
+        computableDays: globalCompliance.computableDays,
+        compliancePercent: globalCompliance.compliancePercent,
         streak: streakMemo(streakStates, today),
       },
       restPeriod,

@@ -4,6 +4,7 @@ import { after, afterEach, before, describe, it, mock, beforeEach } from 'node:t
 import app from '../src/app.js';
 import { statsService } from '../src/stats/stats.service.js';
 import { sessionsRepository } from '../src/sessions/sessions.repository.js';
+import { addDays, todayString } from '../src/utils/date.js';
 import { settingsRepository } from '../src/settings/settings.repository.js';
 import { themesRepository } from '../src/themes/themes.repository.js';
 import { assertSession, assertSessionList, assertStats, assertTheme, assertThemeList } from 'domain-contracts';
@@ -285,6 +286,65 @@ describe('app · validación de fechas y avisos (T5)', () => {
     assert.equal(typeof stats.notice, 'string');
     assert.match(stats.notice, /recortado/);
     assert.doesNotThrow(() => assertStats(stats));
+  });
+
+  it('POST /api/sessions con fecha futura responde 400 con mensaje claro y no guarda', async () => {
+    const insert = mock.method(sessionsRepository, 'insert', async (session) => ({ ...session }));
+
+    const response = await post(
+      JSON.stringify({
+        themeId: 'theme-1',
+        date: addDays(todayString(), 1),
+        notes: '',
+        hours: 1,
+        minutes: 0,
+      }),
+    );
+
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(body.error, 'La fecha de la clase no puede ser posterior a hoy.');
+    assert.equal(insert.mock.callCount(), 0);
+  });
+
+  it('PUT /api/sessions con fecha futura responde 400 con mensaje claro y no actualiza', async () => {
+    const existing = {
+      id: 'session-1',
+      themeId: 'theme-1',
+      date: '2026-10-15',
+      durationMinutes: 60,
+      notes: '',
+      createdAt: '2026-10-15T10:00:00.000Z',
+      updatedAt: '2026-10-15T10:00:00.000Z',
+    };
+    mock.method(sessionsRepository, 'findById', async () => ({ ...existing }));
+    const update = mock.method(sessionsRepository, 'update', async () => ({ ...existing }));
+
+    const response = await fetch(`${baseUrl}/api/sessions/${existing.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: addDays(todayString(), 1) }),
+    });
+
+    assert.equal(response.status, 400);
+    const body = await response.json();
+    assert.equal(body.error, 'La fecha de la clase no puede ser posterior a hoy.');
+    assert.equal(update.mock.callCount(), 0);
+  });
+
+  it('las consultas de estadísticas y filtros con fechas futuras siguen admitidas', async () => {
+    const tomorrow = addDays(todayString(), 1);
+    mock.method(sessionsRepository, 'findAll', async () => []);
+    mock.method(settingsRepository, 'findAll', async () => []);
+
+    const statsResponse = await fetch(`${baseUrl}/api/stats?date=${tomorrow}&period=week`);
+    assert.equal(statsResponse.status, 200);
+    const statsBody = await statsResponse.json();
+    assert.doesNotThrow(() => assertStats(statsBody));
+
+    const listResponse = await fetch(`${baseUrl}/api/sessions?from=${tomorrow}`);
+    assert.equal(listResponse.status, 200);
+    assert.deepEqual(await listResponse.json(), []);
   });
 });
 

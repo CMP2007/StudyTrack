@@ -23,7 +23,7 @@ demo solo se activa con `STUDYTRACK_DEMO=true` o `1` y está pensado para el des
 
 - **Catálogo de temáticas**: cada temática tiene un identificador estable y un nombre único; se crea,
   renombra y elimina desde la gestión de temáticas (botón «Temáticas» en la cabecera).
-- Registrar clases eligiendo la temática del catálogo, con fecha, duración (horas y minutos, o solo
+- Registrar clases eligiendo la temática del catálogo, con fecha (no posterior a hoy), duración (horas y minutos, o solo
   una parte) y observaciones. La temática se puede crear sin salir del formulario con el botón «+».
   Antes de guardar, el formulario comprueba la duración con las mismas reglas del servidor (entre
   15 minutos y 23:59) y anuncia el error asociado al campo que hay que corregir, sin perder el
@@ -35,10 +35,10 @@ demo solo se activa con `STUDYTRACK_DEMO=true` o `1` y está pensado para el des
   final y no envía el cronómetro al servidor.
 - Al eliminar una temática con clases se pregunta si reasignarlas a otra temática o eliminarlas junto
   con ella.
-- **Inicio**: selector de fecha de referencia alineado a la derecha, que enfoca «Meta del día» y el calendario; meta diaria configurable, racha actual y récord, horas de la semana con la materia más estudiada, días con meta cumplida, tarjeta de días libres (cuando hay cupo) y porcentaje global de cumplimiento de la meta, siempre en la última tarjeta. Las tarjetas comparten tamaño por fila y, al elegir una fecha, solo «Meta del día» usa los datos de ese día mientras el resto se atenúa. Incluye calendario de actividad (heatmap). El calendario adapta el tamaño de sus recuadros al periodo elegido (semana, 2 semanas, mes, 3/6/12 meses y año), aprovecha el ancho del panel sin desbordar (2 semanas usa el 78 % y el mes tiene un tope de 36 px) y resalta el día de hoy con un borde propio. Rotula los días de la semana (cabecera de columnas en semana, 2 semanas y mes; columna a la izquierda en los periodos agrupados por mes) y, en el mes, reparte las semanas en dos por fila; en los periodos de varios meses cada día se queda en su mes aunque la columna semanal quede incompleta. El rango elegido se recuerda entre visitas.
+- **Inicio**: selector de fecha de referencia alineado a la derecha, que enfoca «Meta del día» y el calendario; meta diaria configurable, racha actual y récord, horas de la semana con la materia más estudiada, días con meta cumplida, días perdidos, tarjeta de días libres (cuando hay cupo) y porcentaje global de cumplimiento de la meta, siempre en la última tarjeta. Las tarjetas comparten tamaño por fila y, al elegir una fecha, solo «Meta del día» usa los datos de ese día mientras el resto se atenúa. Incluye calendario de actividad (heatmap). El calendario adapta el tamaño de sus recuadros al periodo elegido (semana, 2 semanas, mes, 3/6/12 meses y año), aprovecha el ancho del panel sin desbordar (2 semanas usa el 78 % y el mes tiene un tope de 36 px) y resalta el día de hoy con un borde propio. Rotula los días de la semana (cabecera de columnas en semana, 2 semanas y mes; columna a la izquierda en los periodos agrupados por mes) y, en el mes, reparte las semanas en dos por fila; en los periodos de varios meses cada día se queda en su mes aunque la columna semanal quede incompleta. El rango elegido se recuerda entre visitas.
 - **Meta y días libres configurables**: la rueda de «Meta de hoy» abre un formulario emergente para fijar la meta (horas y minutos), el cupo semanal de días libres (0–6) y los días fijos, que se eligen con botones conmutables. Al guardar se crea una versión con vigencia del día actual y se aplica al instante en Inicio y Estadísticas; el pasado no se recalcula. Un día libre con meta suma a la racha y, sin meta, no la rompe; los días libres se indican siempre en la tarjeta y en el calendario.
 - **Historial**: listado completo con filtros por fecha, por temática y búsqueda en las observaciones; editar y eliminar (con confirmación). Las observaciones se muestran en una línea con desvanecido y el control «Mostrar más»/«Mostrar menos» debajo cuando no caben; la vista expandida conserva los saltos de línea y el control solo aparece si el texto no cabe.
-- **Estadísticas**: horas por periodo (día, semana, 2 semanas, mes, 3/6/12 meses, año natural y «Todos los registros»), horas promedio por día activo y por día total, horas por temática con su porcentaje, clase más larga y días libres del periodo. El selector distingue «Últimos 12 meses» de «Año natural»; con «Todos los registros» se oculta la fecha de referencia, el calendario no ofrece ese periodo y todas las tarjetas abarcan el histórico. El periodo elegido se recuerda entre visitas.
+- **Estadísticas**: horas por periodo (día, semana, 2 semanas, mes, 3/6/12 meses, año natural y «Todos los registros»), horas promedio por día activo y por día total, días que alcanzaron su meta con la mejor racha, días perdidos, cumplimiento de la meta con el desglose de días sin meta y días perdidos, horas por temática con su porcentaje, clase más larga y días libres del periodo. El selector distingue «Últimos 12 meses» de «Año natural»; con «Todos los registros» se oculta la fecha de referencia, el calendario no ofrece ese periodo y todas las tarjetas abarcan el histórico. El periodo elegido se recuerda entre visitas.
 - **Direcciones de pestaña**: cada pestaña tiene una URL propia (`#/inicio`, `#/historial` y `#/estadisticas`).
   Se puede recargar o compartir el enlace de una pestaña y Atrás/Adelante recorren las pestañas
   visitadas; una dirección vacía o desconocida abre Inicio sin dejar una entrada inútil. Los filtros y
@@ -60,6 +60,12 @@ demo solo se activa con `STUDYTRACK_DEMO=true` o `1` y está pensado para el des
 - Un **día con meta cumplida** es el que alcanza la meta vigente en su fecha (aunque sean varias clases). El **calendario** alcanza su máxima intensidad al llegar a la meta; los niveles intermedios son 1/3 y 2/3 de esa meta, redondeados al minuto.
 - La **racha** son días consecutivos en los que se **cumplió la meta diaria**. Si hoy aún no se llega a la meta, la racha sigue viva hasta fin del día. Un día libre no cumplido se salta: no suma ni rompe. La **mejor racha** usa la misma regla y es el máximo histórico.
 - **Días libres**: el cupo semanal va de 0 a 6 e incluye los fijos y los sueltos. Los fijos se marcan por día de la semana; los sueltos se consumen automáticamente cada semana natural (lunes–domingo), en orden cronológico, entre los días no fijos anteriores a hoy que no alcanzaron su meta. Hoy y el futuro no consumen; el cupo se reinicia cada lunes. Un día libre con meta cuenta como meta cumplida; sin meta, no rompe la racha.
+- **Primer registro** es la fecha de la clase más antigua cuya fecha no sea futura. Si no hay clases con fecha pasada o de hoy, no hay histórico que evaluar y días perdidos y cumplimiento quedan a cero.
+- Un **día perdido** es un día no libre, ya terminado y posterior al primer registro que no tiene clases ni alcanzó la meta. No cuentan los días libres, los futuros, los anteriores al primer registro ni hoy sin clases. Un **día sin meta** es un día con actividad no libre que no alcanzó la meta.
+- Son **días computables** para el cumplimiento los días con meta cumplida, los días sin meta y los días perdidos. Quedan fuera los días libres sin meta, los anteriores al primer registro y los futuros. El **porcentaje de cumplimiento** es días con meta cumplida dividido entre días computables, de 0 % a 100 % y redondeado al entero más cercano; el de detalle de Estadísticas se redondea igual y muestra «<1 %» cuando hay días pero el entero redondeado es 0.
+- **Hoy** entra en días perdidos y cumplimiento solo si ya tiene al menos una clase: con clases y sin meta cuenta como día sin meta; sin clases se espera a que termine el día. Un día libre sin meta no cuenta como perdido ni como sin meta; un día libre con meta cuenta como computable.
+- Las **clases con fecha futura preexistentes** se conservan y se listan en `/api/sessions`, pero no se cuentan como primer registro ni en ninguna métrica histórica o de periodo (días con actividad, perdidos, cumplimiento, horas, promedios, temáticas, clase más larga, días libres, racha ni calendario). Al crear o editar una clase, la fecha no puede ser posterior a hoy.
+- En **«Todos los registros»** los días perdidos y el cumplimiento abarcan desde el primer registro hasta hoy, incluidos los días transcurridos posteriores a la última clase, igual que en Inicio; las horas, promedios, temáticas, clase más larga y días libres del periodo mantienen su cálculo entre la primera y la última clase elegible.
 - Un día libre se indica siempre: en la tarjeta «Meta de hoy» («Día libre» o «Día libre con meta cumplida») y en el calendario (texto accesible «día libre» e indicación visual).
 - Cada clase dura como **mínimo 15 minutos** y como **máximo 23:59** (`durationMinutes`, 1439).
 - La duración se puede enviar como **horas + minutos**, **solo horas** o **solo minutos**; la parte
@@ -74,7 +80,10 @@ demo solo se activa con `STUDYTRACK_DEMO=true` o `1` y está pensado para el des
 - Cada clase **debe** asociarse a una temática del catálogo por su `themeId`; el nombre que se muestra
   se toma siempre del catálogo, así que un renombrado se refleja en historial y estadísticas.
 - La **fecha** debe ser una fecha real en formato `YYYY-MM-DD`, entre `1990-01-01` y
-  `9999-12-31`; se rechaza con `400` si no lo es (no se recorta la entrada del usuario).
+  `9999-12-31`; se rechaza con `400` si no lo es (no se recorta la entrada del usuario). Al crear o
+  editar una clase, además, no puede ser posterior a la fecha local de hoy (`400` con un mensaje en
+  español). Los filtros de sesiones, la fecha de referencia y las consultas de estadísticas siguen
+  admitiendo fechas futuras.
 - `notes` es opcional, máx. 500.
 
 ### Cronómetro de clases en vivo
@@ -137,7 +146,7 @@ demo solo se activa con `STUDYTRACK_DEMO=true` o `1` y está pensado para el des
 | `id`              | string | UUID estable                                 |
 | `themeId`         | string | Obligatorio; debe existir en el catálogo     |
 | `themeName`       | string | Solo en la API: nombre actual de la temática |
-| `date`            | string | `YYYY-MM-DD` real, 1990–9999                 |
+| `date`            | string | `YYYY-MM-DD` real, 1990–9999; al crear/editar, no posterior a hoy |
 | `durationMinutes` | int    | 15 – 1439 (23:59)                            |
 | `notes`           | string | Opcional, max 500                            |
 
@@ -165,8 +174,8 @@ demo solo se activa con `STUDYTRACK_DEMO=true` o `1` y está pensado para el des
 - `POST /api/seed` carga los datos de ejemplo; responde `204` y `409` si ya hay clases.
 
 Los errores de validación responden `400` (incluidos `period` y `heatmap` inválidos en `/api/stats`,
-fechas inválidas en `POST`/`PUT /api/sessions` y en los filtros `from`/`to`/`themeId`, y rangos
-invertidos); los recursos inexistentes, `404`; los datos de ejemplo con clases existentes, `409`. Si la
+fechas inválidas o futuras al crear o editar clases en `POST`/`PUT /api/sessions`, y fechas
+inválidas en los filtros `from`/`to`/`themeId`, y rangos invertidos); los recursos inexistentes, `404`; los datos de ejemplo con clases existentes, `409`. Si la
 configuración guardada incumple las reglas, `GET /api/settings` y `/api/stats` responden `422` con un
 mensaje explícito; guardar desde Inicio descarta las versiones inválidas y conserva las válidas.
 
@@ -183,6 +192,9 @@ mensaje explícito; guardar desde Inicio descarta las versiones inválidas y con
 - Toda fecha de la API (`date`, `from`, `to`, `date` y `heatmapDate` de estadísticas) debe ser una
   fecha **real** `YYYY-MM-DD` (sin espacios ni ceros omitidos) entre `1990-01-01` y
   `9999-12-31`; si no, la respuesta es `400`.
+- Al crear o editar una clase, una fecha posterior a la fecha local de hoy responde `400` con
+  `La fecha de la clase no puede ser posterior a hoy.` y no guarda cambios. Los filtros `from`/`to`,
+  la fecha de referencia y las consultas de estadísticas siguen admitiendo fechas futuras.
 - En `GET /api/sessions`, un `from` posterior a `to` responde `400`; el historial muestra un aviso
   visible y no llega a consultar.
 - Los rangos **derivados** de un periodo (`week`, `2w`, `month`, `3m`, `6m`, `12m`, `year`) y del
@@ -203,6 +215,9 @@ mensaje explícito; guardar desde Inicio descarta las versiones inválidas y con
   "summary": { "totalMinutes", "totalSessions",
                "activeDays",   // días con clases en el periodo
                "goalDays",     // días con meta cumplida en el periodo
+               "lostDays",     // días perdidos en el periodo
+               "withoutGoalDays", // días con actividad no libres sin meta en el periodo
+               "computableDays",  // días con meta + sin meta + perdidos en el periodo
                "totalDays",    // días activos + libres tomados (cada uno una vez)
                "averageActiveDayMinutes",  // totalMinutes / activeDays, o null
                "averageTotalDayMinutes",   // totalMinutes / totalDays, o null
@@ -211,6 +226,7 @@ mensaje explícito; guardar desde Inicio descarta las versiones inválidas y con
                "subjects": [ { "themeId", "name", "minutes", "sessions" } ] },
   "global":  { "totalMinutes", "totalSessions",
                "activeDays", "goalDays", "restDays",    // históricos (todos los días)
+               "lostDays", "computableDays", "compliancePercent", // histórico hasta hoy
                "streak": { "current", "best" } },      // global hasta hoy
   "restPeriod": { "takenDays",   // días libres ya transcurridos dentro del periodo
                   "activeDays", "goalDays", "totalMinutes",
@@ -229,10 +245,19 @@ umbrales de intensidad son 1/3, 2/3 y la meta redondeados al minuto. `rest` resu
 los días libres con clases que no alcanzaron su meta.
 
 `restPeriod` resume los días libres **ya transcurridos** dentro del periodo (un día fijo futuro no
-cuenta como tomado). `compliancePercent` usa el mismo criterio que Inicio: meta cumplida sobre los
-días computables, excluyendo los días libres con actividad que no alcanzaron la meta. El periodo
-`all` abarca de la primera a la última clase guardada e ignora `date`; sin clases deja los promedios
-en `null` y las métricas a cero. El calendario (`heatmap`) no acepta `all` y responde `400` si llega.
+cuenta como tomado). `summary.compliancePercent` y `global.compliancePercent` son días con meta
+cumplida divididos entre días computables (meta cumplida + días sin meta + días perdidos),
+redondeados al entero; excluyen días libres sin meta, días anteriores al primer registro y fechas
+futuras, y hoy solo entra si ya tiene al menos una clase. `summary.withoutGoalDays`,
+`summary.lostDays` y `summary.computableDays` desglosan y dan el denominador del periodo;
+`global.lostDays`, `global.computableDays` y `global.compliancePercent` cubren el histórico
+completo. El periodo `all` calcula días perdidos y cumplimiento con el mismo ámbito que Inicio
+(desde el primer registro hasta hoy, incluidos los días transcurridos posteriores a la última
+clase), mientras que horas, promedios, temáticas, clase más larga y días libres mantienen el rango
+de la primera a la última clase elegible. Las clases futuras preexistentes se conservan y las
+devuelve `/api/sessions`, pero no entran en ninguna métrica ni como primer registro. `all` ignora
+`date`; sin clases deja los promedios en `null` y las métricas a cero. El calendario (`heatmap`) no
+acepta `all` y responde `400` si llega.
 
 Las horas se agrupan por `themeId` del catálogo y el nombre mostrado es el actual: renombrar una
 temática cambia `name` en `longestClass` y `subjects` sin recalcular las horas. Una clase que

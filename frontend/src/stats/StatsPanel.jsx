@@ -7,9 +7,11 @@ import { todayString } from '../utils/date.js';
 import { formatMinutes } from '../utils/time.js';
 import AverageHoursCard from './AverageHoursCard.jsx';
 import LongestClassCard from './LongestClassCard.jsx';
+import LostDaysCard from './LostDaysCard.jsx';
 import PeriodFilter from './PeriodFilter.jsx';
 import { readStoredPeriod, saveStoredPeriod } from './periodPreference.js';
 import RestPeriodSection from './RestPeriodSection.jsx';
+import StatsComplianceCard from './StatsComplianceCard.jsx';
 import SubjectBreakdown from './SubjectBreakdown.jsx';
 import { useStats } from './useStats.js';
 
@@ -80,15 +82,27 @@ function StatsPanel({ onEdit, onDelete }) {
             <Card title="Días que alcanzaron su meta">
               <div className="metric">
                 <span className="metric__value">{stats.summary.goalDays}</span>
-                <span className="metric__unit">días</span>
+                <span className="metric__unit">
+                  {stats.summary.goalDays === 1 ? 'día' : 'días'}
+                </span>
               </div>
-              <p className="goal-card__compliance">
-                <strong>{stats.summary.compliancePercent} %</strong> de cumplimiento
-              </p>
-              <p className="metric__hint">
+              <p className="metric__hint goal-card__streak">
                 🔥 Mejor racha: <strong>{stats.global.streak.best} días</strong>
               </p>
             </Card>
+
+            <LostDaysCard
+              lostDays={stats.summary.lostDays}
+              description={stats.period.label}
+            />
+
+            <StatsComplianceCard
+              description={stats.period.label}
+              percent={stats.summary.compliancePercent}
+              withoutGoalDays={stats.summary.withoutGoalDays}
+              lostDays={stats.summary.lostDays}
+              computableDays={stats.summary.computableDays}
+            />
 
             <LongestClassCard longest={stats.summary.longestClass} />
           </div>

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import Modal from '../components/Modal.jsx';
 import { NOTES_MAX } from 'domain-constants';
+import { compareDateStrings } from 'domain-dates';
 import { parseDurationInput } from './durationInput.js';
 import { formatMinutes, splitDuration } from '../utils/time.js';
 import { todayString } from '../utils/date.js';
@@ -101,6 +102,9 @@ function SessionForm({
     if (error?.kind === 'theme' && field === 'themeId') {
       setError(null);
     }
+    if (error?.kind === 'date' && field === 'date') {
+      setError(null);
+    }
   }
 
   async function handleCreateTheme(name) {
@@ -135,6 +139,15 @@ function SessionForm({
         kind: 'theme',
         message: 'La temática seleccionada ya no existe. Elige otra.',
         fields: ['themeId'],
+      });
+      return;
+    }
+
+    if (compareDateStrings(form.date, todayString()) > 0) {
+      setError({
+        kind: 'date',
+        message: 'La fecha de la clase no puede ser posterior a hoy.',
+        fields: ['date'],
       });
       return;
     }
@@ -216,7 +229,15 @@ function SessionForm({
 
           <label className="field">
             <span className="field__label">Fecha</span>
-            <input className="control" type="date" value={form.date} onChange={(event) => update('date', event.target.value)} />
+            <input
+              className="control"
+              type="date"
+              value={form.date}
+              max={todayString()}
+              aria-invalid={error?.kind === 'date' ? 'true' : undefined}
+              aria-describedby={error?.kind === 'date' ? errorId : undefined}
+              onChange={(event) => update('date', event.target.value)}
+            />
           </label>
 
           {durationLocked ? (

@@ -628,20 +628,25 @@ describe('statsService.getStats · promedios y cumplimiento del periodo', () => 
   });
 
   it('no penaliza un día libre con actividad que no alcanzó la meta', async () => {
+    const hoy = todayString();
+    const libre = addDays(hoy, -1);
     seed(
       [
-        buildSession('2026-10-12', 200),
-        buildSession('2026-10-13', 60),
-        buildSession('2026-10-14', 60),
+        buildSession(addDays(hoy, -5), 200),
+        buildSession(addDays(hoy, -3), 60),
+        buildSession(libre, 60),
       ],
       THEMES,
-      [buildVersion('2026-01-01', { quota: 1, fixedDays: [2] })],
+      [buildVersion(addDays(hoy, -30), { quota: 1, fixedDays: [weekdayIndex(libre)] })],
     );
 
-    const stats = await statsService.getStats({ period: 'week', date: '2026-10-17' });
+    const stats = await statsService.getStats({ period: 'day', date: libre });
 
-    assert.equal(stats.summary.goalDays, 1);
-    assert.equal(stats.summary.compliancePercent, 50);
+    assert.equal(stats.summary.goalDays, 0);
+    assert.equal(stats.summary.withoutGoalDays, 0);
+    assert.equal(stats.summary.lostDays, 0);
+    assert.equal(stats.summary.computableDays, 0);
+    assert.equal(stats.summary.compliancePercent, 0);
   });
 
   it('muestra 0 % cuando no hay días computables', async () => {
@@ -739,6 +744,247 @@ describe('statsService.getStats · días libres del periodo', () => {
     assert.equal(stats.restPeriod.goalDays, 1);
     assert.equal(stats.restPeriod.totalMinutes, 200);
     assert.equal(stats.summary.totalDays, 2);
+  });
+});
+
+describe('statsService.getStats · días perdidos y cumplimiento (spec 017)', () => {
+  const weekdays = (date) => weekdayIndex(date);
+
+  it('clasifica días con meta, sin meta con actividad y perdidos en global y periodo', async () => {
+    const hoy = todayString();
+    const primero = addDays(hoy, -4);
+    const sinMeta = addDays(hoy, -3);
+    seed([
+      buildSession(primero, 200),
+      buildSession(sinMeta, 60),
+    ]);
+
+    const stats = await statsService.getStats({ period: 'day', date: primero });
+
+    assert.equal(stats.global.goalDays, 1);
+    assert.equal(stats.global.activeDays, 2);
+    assert.equal(stats.global.lostDays, 2);
+    assert.equal(stats.global.computableDays, 4);
+    assert.equal(stats.global.compliancePercent, 25);
+
+    assert.equal(stats.summary.goalDays, 1);
+    assert.equal(stats.summary.withoutGoalDays, 0);
+    assert.equal(stats.summary.lostDays, 0);
+    assert.equal(stats.summary.computableDays, 1);
+    assert.equal(stats.summary.compliancePercent, 100);
+
+    const sinMetaStats = await statsService.getStats({ period: 'day', date: sinMeta });
+    assert.equal(sinMetaStats.summary.goalDays, 0);
+    assert.equal(sinMetaStats.summary.withoutGoalDays, 1);
+    assert.equal(sinMetaStats.summary.lostDays, 0);
+    assert.equal(sinMetaStats.summary.computableDays, 1);
+    assert.equal(sinMetaStats.summary.compliancePercent, 0);
+    assertStats(sinMetaStats);
+  });
+
+  it('cuenta un día terminado sin clases ni meta como perdido y otro con meta como cumplido', async () => {
+    const hoy = todayString();
+    const meta = addDays(hoy, -3);
+    const perdido = addDays(hoy, -2);
+    seed([buildSession(meta, 200)]);
+
+    const perdidoStats = await statsService.getStats({ period: 'day', date: perdido });
+
+    assert.equal(perdidoStats.summary.lostDays, 1);
+    assert.equal(perdidoStats.summary.withoutGoalDays, 0);
+    assert.equal(perdidoStats.summary.computableDays, 1);
+    assert.equal(perdidoStats.summary.compliancePercent, 0);
+
+    const metaStats = await statsService.getStats({ period: 'day', date: meta });
+    assert.equal(metaStats.summary.lostDays, 0);
+    assert.equal(metaStats.summary.computableDays, 1);
+    assert.equal(metaStats.summary.compliancePercent, 100);
+  });
+
+  it('hoy sin clases no se clasifica como perdido ni computable', async () => {
+    const hoy = todayString();
+    seed([buildSession(addDays(hoy, -3), 200)]);
+
+    const stats = await statsService.getStats({ period: 'day', date: hoy });
+
+    assert.equal(stats.summary.lostDays, 0);
+    assert.equal(stats.summary.withoutGoalDays, 0);
+    assert.equal(stats.summary.computableDays, 0);
+    assert.equal(stats.summary.compliancePercent, 0);
+    assert.equal(stats.global.lostDays, 2);
+    assert.equal(stats.global.computableDays, 3);
+  });
+
+  it('hoy con clases y sin meta cuenta como sin meta, no como perdido', async () => {
+    const hoy = todayString();
+    seed([
+      buildSession(addDays(hoy, -3), 200),
+      buildSession(hoy, 60),
+    ]);
+
+    const stats = await statsService.getStats({ period: 'day', date: hoy });
+
+    assert.equal(stats.summary.withoutGoalDays, 1);
+    assert.equal(stats.summary.lostDays, 0);
+    assert.equal(stats.summary.computableDays, 1);
+    assert.equal(stats.summary.compliancePercent, 0);
+    assert.equal(stats.global.lostDays, 2);
+    assert.equal(stats.global.computableDays, 4);
+    assert.equal(stats.global.compliancePercent, 25);
+  });
+
+  it('hoy con clases que alcanzan la meta cuenta como meta cumplida', async () => {
+    const hoy = todayString();
+    seed([
+      buildSession(addDays(hoy, -3), 200),
+      buildSession(hoy, 200),
+    ]);
+
+    const stats = await statsService.getStats({ period: 'day', date: hoy });
+
+    assert.equal(stats.summary.goalDays, 1);
+    assert.equal(stats.summary.computableDays, 1);
+    assert.equal(stats.summary.compliancePercent, 100);
+    assert.equal(stats.global.goalDays, 2);
+    assert.equal(stats.global.computableDays, 4);
+    assert.equal(stats.global.compliancePercent, 50);
+  });
+
+  it('excluye días anteriores al primer registro y respeta los límites del periodo', async () => {
+    const hoy = todayString();
+    const primero = addDays(hoy, -3);
+    seed([buildSession(primero, 200)]);
+
+    const antes = await statsService.getStats({ period: 'day', date: addDays(primero, -2) });
+    assert.equal(antes.summary.lostDays, 0);
+    assert.equal(antes.summary.computableDays, 0);
+    assert.equal(antes.summary.compliancePercent, 0);
+
+    const stats = await statsService.getStats({ period: 'day', date: primero });
+    assert.equal(stats.global.lostDays, 2);
+    assert.equal(stats.global.computableDays, 3);
+    assert.equal(stats.global.compliancePercent, 33);
+  });
+
+  it('un día libre sin meta no cuenta; con meta sí es computable; estudiado sin meta tampoco', async () => {
+    const hoy = todayString();
+    const primero = addDays(hoy, -5);
+    const libre = addDays(hoy, -2);
+    const versiones = [buildVersion(addDays(hoy, -30), {
+      quota: 1,
+      fixedDays: [weekdays(libre)],
+    })];
+
+    seed([buildSession(primero, 200)], THEMES, versiones);
+    const vacio = await statsService.getStats({ period: 'day', date: libre });
+    assert.equal(vacio.summary.lostDays, 0);
+    assert.equal(vacio.summary.withoutGoalDays, 0);
+    assert.equal(vacio.summary.computableDays, 0);
+    assert.equal(vacio.summary.compliancePercent, 0);
+
+    seed(
+      [buildSession(primero, 200), buildSession(libre, 60)],
+      THEMES,
+      versiones,
+    );
+    const estudiado = await statsService.getStats({ period: 'day', date: libre });
+    assert.equal(estudiado.summary.lostDays, 0);
+    assert.equal(estudiado.summary.withoutGoalDays, 0);
+    assert.equal(estudiado.summary.computableDays, 0);
+    assert.equal(estudiado.summary.compliancePercent, 0);
+
+    seed(
+      [buildSession(primero, 200), buildSession(libre, 200)],
+      THEMES,
+      versiones,
+    );
+    const cumplido = await statsService.getStats({ period: 'day', date: libre });
+    assert.equal(cumplido.summary.goalDays, 1);
+    assert.equal(cumplido.summary.lostDays, 0);
+    assert.equal(cumplido.summary.computableDays, 1);
+    assert.equal(cumplido.summary.compliancePercent, 100);
+  });
+
+  it('«Todos los registros» iguala a Inicio en días perdidos y cumplimiento sin cambiar el resto', async () => {
+    const hoy = todayString();
+    const primera = addDays(hoy, -5);
+    seed([buildSession(primera, 200)]);
+
+    const all = await statsService.getStats({ period: 'all', date: '2020-01-01' });
+    const inicio = await statsService.getStats({ period: 'week', date: hoy });
+
+    assert.equal(all.global.lostDays, 4);
+    assert.equal(all.global.computableDays, 5);
+    assert.equal(all.global.compliancePercent, 20);
+    assert.deepEqual(
+      {
+        lostDays: all.summary.lostDays,
+        computableDays: all.summary.computableDays,
+        compliancePercent: all.summary.compliancePercent,
+        goalDays: all.summary.goalDays,
+      },
+      {
+        lostDays: inicio.global.lostDays,
+        computableDays: inicio.global.computableDays,
+        compliancePercent: inicio.global.compliancePercent,
+        goalDays: inicio.global.goalDays,
+      },
+    );
+    assert.equal(all.period.from, primera);
+    assert.equal(all.period.to, primera);
+    assert.equal(all.summary.totalMinutes, 200);
+    assert.equal(all.summary.averageActiveDayMinutes, 200);
+    assert.equal(all.summary.averageTotalDayMinutes, 200);
+    assertStats(all);
+  });
+
+  it('ignora clases futuras preexistentes en todas las métricas sin borrarlas', async () => {
+    const hoy = todayString();
+    const futura = addDays(hoy, 3);
+    seed([
+      buildSession(addDays(hoy, -1), 200, 'theme-1'),
+      buildSession(futura, 1440, 'theme-2'),
+    ]);
+
+    const stats = await statsService.getStats({ period: 'all' });
+
+    assert.equal(stats.period.to, addDays(hoy, -1));
+    assert.equal(stats.global.totalSessions, 1);
+    assert.equal(stats.global.totalMinutes, 200);
+    assert.equal(stats.global.activeDays, 1);
+    assert.equal(stats.global.computableDays, 1);
+    assert.equal(stats.global.lostDays, 0);
+    assert.equal(stats.global.compliancePercent, 100);
+    assert.deepEqual(stats.summary.subjects, [
+      { themeId: 'theme-1', name: 'Matemáticas', minutes: 200, sessions: 1 },
+    ]);
+    assert.equal(stats.summary.totalSessions, 1);
+    assert.equal(stats.summary.totalMinutes, 200);
+    assertStats(stats);
+  });
+
+  it('sin clases deja días perdidos y cumplimiento a cero con contrato válido', async () => {
+    seed([]);
+
+    const stats = await statsService.getStats({ period: 'all' });
+
+    assert.equal(stats.global.lostDays, 0);
+    assert.equal(stats.global.computableDays, 0);
+    assert.equal(stats.global.compliancePercent, 0);
+    assert.equal(stats.summary.lostDays, 0);
+    assert.equal(stats.summary.withoutGoalDays, 0);
+    assert.equal(stats.summary.computableDays, 0);
+    assert.equal(stats.summary.compliancePercent, 0);
+    assertStats(stats);
+  });
+
+  it('sigue validando temáticas incluso en clases futuras ignoradas', async () => {
+    const hoy = todayString();
+    seed([buildSession(addDays(hoy, 2), 60, 'no-existe')]);
+
+    await assert.rejects(() => statsService.getStats(), {
+      message: /referencia una temática inexistente/,
+    });
   });
 });
 

@@ -103,18 +103,109 @@ describe('StatsPanel · tarjetas nuevas', () => {
     expect(within(card).getAllByText('Sin datos')).toHaveLength(2);
   });
 
-  it('muestra la mejor racha y el cumplimiento en la tarjeta de meta', async () => {
+  it('muestra los días con meta y la mejor racha sin porcentaje en la tarjeta de meta', async () => {
     statsApiMock.get.mockResolvedValue(buildStats());
     sessionsApiMock.list.mockResolvedValue([]);
 
     renderPanel();
 
     expect(await screen.findByText('Días que alcanzaron su meta')).toBeTruthy();
-    expect(screen.queryByText('Días meta del periodo')).toBeNull();
-    expect(screen.getByText(/🔥 Mejor racha:/)).toBeTruthy();
-    expect(screen.getByText('5 días')).toBeTruthy();
-    expect(screen.getByText('50 %')).toBeTruthy();
-    expect(screen.getByText(/de cumplimiento/)).toBeTruthy();
+    const card = screen.getByText('Días que alcanzaron su meta').closest('.card');
+    expect(within(card).queryByText('Días meta del periodo')).toBeNull();
+    expect(within(card).queryByText(/%/)).toBeNull();
+    expect(within(card).queryByText(/de cumplimiento/)).toBeNull();
+    expect(within(card).queryByText(/sin meta/i)).toBeNull();
+    expect(card.querySelector('.card__description')).toBeNull();
+    expect(within(card).getByText('1')).toBeTruthy();
+    expect(within(card).getByText('día')).toBeTruthy();
+    expect(within(card).getByText(/🔥 Mejor racha:/)).toBeTruthy();
+    expect(within(card).getByText('5 días')).toBeTruthy();
+    expect(card.querySelector('.goal-card__streak').textContent).toBe(
+      '🔥 Mejor racha: 5 días',
+    );
+  });
+
+  it('ordena las tarjetas y muestra Días perdidos y Cumplimiento con la descripción del periodo', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    expect(await screen.findByText('Horas del periodo')).toBeTruthy();
+    const cards = [...document.querySelectorAll('.cards > .card')];
+    expect(cards.map((card) => card.querySelector('.card__title').textContent)).toEqual([
+      'Horas del periodo',
+      'Horas promedio',
+      'Días que alcanzaron su meta',
+      'Días perdidos',
+      'Cumplimiento de la meta',
+      'Clase más larga',
+    ]);
+
+    const lost = cards[3];
+    expect(lost.querySelector('.card__description').textContent).toBe('Semana actual');
+    expect(within(lost).getByText('1')).toBeTruthy();
+    expect(within(lost).getByText('día')).toBeTruthy();
+    expect(within(lost).getByText('Sin clases ni meta, no libres')).toBeTruthy();
+
+    const compliance = cards[4];
+    expect(compliance.querySelector('.card__description').textContent).toBe('Semana actual');
+    expect(within(compliance).getByText('33%')).toBeTruthy();
+    expect(within(compliance).getByText('Sin meta')).toBeTruthy();
+    expect(within(compliance).getAllByText('1 día')).toHaveLength(2);
+    expect(within(compliance).getAllByText('33 %')).toHaveLength(2);
+
+    const lostRow = compliance
+      .querySelectorAll('.compliance-detail__label')[1]
+      .closest('li');
+    expect(within(lostRow).getByText('Días perdidos')).toBeTruthy();
+    expect(within(compliance).queryByText(/con meta|Meta cumplida/i)).toBeNull();
+  });
+
+  it('mantiene Días perdidos visible con cero y muestra 0 % sin días computables', async () => {
+    const stats = buildStats();
+    stats.summary.lostDays = 0;
+    stats.summary.withoutGoalDays = 0;
+    stats.summary.computableDays = 0;
+    stats.summary.compliancePercent = 0;
+    statsApiMock.get.mockResolvedValue(stats);
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    await screen.findByText('Horas del periodo');
+    const lost = screen
+      .getByText('Días perdidos', { selector: 'h3.card__title' })
+      .closest('.card');
+    expect(within(lost).getByText('0')).toBeTruthy();
+    expect(within(lost).getByText('días')).toBeTruthy();
+
+    const compliance = screen
+      .getByText('Cumplimiento de la meta', { selector: 'h3.card__title' })
+      .closest('.card');
+    expect(within(compliance).getByText('0%')).toBeTruthy();
+    expect(within(compliance).getAllByText('0 días')).toHaveLength(2);
+    expect(within(compliance).getAllByText('0 %')).toHaveLength(2);
+  });
+
+  it('muestra «<1 %» en el detalle de cumplimiento cuando redondea a cero', async () => {
+    const stats = buildStats();
+    stats.summary.withoutGoalDays = 1;
+    stats.summary.lostDays = 1;
+    stats.summary.computableDays = 300;
+    stats.summary.compliancePercent = 0;
+    statsApiMock.get.mockResolvedValue(stats);
+    sessionsApiMock.list.mockResolvedValue([]);
+
+    renderPanel();
+
+    await screen.findByText('Horas del periodo');
+    const compliance = screen
+      .getByText('Cumplimiento de la meta', { selector: 'h3.card__title' })
+      .closest('.card');
+    expect(within(compliance).getByText('0%')).toBeTruthy();
+    expect(within(compliance).getAllByText('<1 %')).toHaveLength(2);
+    expect(within(compliance).getAllByText('1 día')).toHaveLength(2);
   });
 });
 

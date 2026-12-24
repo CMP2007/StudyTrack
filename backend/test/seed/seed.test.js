@@ -125,4 +125,24 @@ describe('buildSeed · semilla relativa y por periodos', () => {
       assert.equal(settings.effectiveDate, oldestDate);
     }
   });
+
+  it('valida las fechas de la semilla contra su today fijo y no contra el reloj real', () => {
+    const { sessions } = buildSeed(
+      [{ daysAgo: 0, theme: 'Matemáticas', hours: 1, minutes: 0, notes: '' }],
+      { today: '2099-06-15' },
+    );
+    assert.equal(sessions[0].date, '2099-06-15');
+
+    assert.throws(
+      () =>
+        buildSeed(
+          [{ daysAgo: -1, theme: 'Matemáticas', hours: 1, minutes: 0, notes: '' }],
+          { today: '2026-06-07' },
+        ),
+      {
+        name: 'ValidationError',
+        message: 'La fecha de la clase no puede ser posterior a hoy.',
+      },
+    );
+  });
 });

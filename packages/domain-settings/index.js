@@ -13,6 +13,8 @@ import {
 } from 'domain-constants';
 import { compareDateStrings, isValidDateString } from 'domain-dates';
 
+export { summarizeCompliance } from './compliance.js';
+
 const DAYS_PER_WEEK = 7;
 const WEEKDAY_MIN = 0;
 const WEEKDAY_MAX = 6;

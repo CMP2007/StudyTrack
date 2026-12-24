@@ -98,7 +98,7 @@ export function buildSeed(entries, { today = todayString() } = {}) {
       hours: entry.hours,
       minutes: entry.minutes,
       notes: entry.notes,
-    });
+    }, today);
 
     sessions.push({
       id: createId(),

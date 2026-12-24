@@ -1,4 +1,4 @@
-import { render, fireEvent, screen, waitFor } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ApiError } from '../../src/api/ApiError.js';
@@ -121,13 +121,41 @@ describe('StatsDashboard · cumplimiento global', () => {
     renderDashboard();
 
     expect(await screen.findByText('Cumplimiento de la meta')).toBeTruthy();
-    expect(screen.getByText('75%')).toBeTruthy();
+    expect(screen.getByText('60%')).toBeTruthy();
 
     const cards = [...document.querySelectorAll('.cards > .card')];
     expect(cards.at(-1).querySelector('.card__title').textContent).toBe(
       'Cumplimiento de la meta',
     );
     expect(cards.at(-2).querySelector('.card__title').textContent).toBe('Días libres');
+    expect(cards.at(-3).querySelector('.card__title').textContent).toBe('Días perdidos');
+    expect(cards.at(-4).querySelector('.card__title').textContent).toBe('Días con actividad');
+    expect(within(cards.at(-1)).getByText('6 de 10 días')).toBeTruthy();
+  });
+
+  it('sitúa Días perdidos tras Días con actividad y antes del cumplimiento sin cupo', async () => {
+    statsApiMock.get.mockResolvedValue(buildStats());
+
+    renderDashboard();
+
+    expect(await screen.findByText('Días perdidos')).toBeTruthy();
+    const titles = [...document.querySelectorAll('.cards > .card .card__title')].map(
+      (title) => title.textContent,
+    );
+    expect(titles).toEqual([
+      'Meta de hoy',
+      'Esta semana',
+      'Racha',
+      'Días con actividad',
+      'Días perdidos',
+      'Cumplimiento de la meta',
+    ]);
+
+    const lost = screen.getByText('Días perdidos').closest('.card');
+    expect(within(lost).getByText('Histórico completo')).toBeTruthy();
+    expect(within(lost).getByText('2')).toBeTruthy();
+    expect(within(lost).getByText('días')).toBeTruthy();
+    expect(within(lost).getByText('Sin clases ni meta, no libres')).toBeTruthy();
   });
 });
 
